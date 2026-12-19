@@ -1,0 +1,43 @@
+name: sync-assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch CC0 sprites and sync mobile www
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/cayden970207/nb3-pixel-character-craft/main"
+          mkdir -p survivors/assets mobile/app/src/main/assets/www/assets
+          curl -fsSL -o survivors/assets/calico_cat_1x.png "$base/starters/quad_pet_64/calico_cat_1x.png"
+          curl -fsSL -o survivors/assets/shiba_inu_1x.png "$base/starters/quad_pet_64/shiba_inu_1x.png"
+          curl -fsSL -o survivors/assets/west_fantasy_chibi_32_walk_4dir.png "$base/samples/topdown4/west_fantasy_chibi_32_walk_4dir.png"
+          curl -fsSL -o survivors/assets/jp_urban_cozy_48_walk_4dir.png "$base/samples/topdown4/jp_urban_cozy_48_walk_4dir.png"
+          curl -fsSL -o survivors/assets/cn_wuxia_studio_64_walk_4dir.png "$base/samples/topdown4/cn_wuxia_studio_64_walk_4dir.png"
+          cp survivors/assets/*.png mobile/app/src/main/assets/www/assets/
+          cp survivors/index.html mobile/app/src/main/assets/www/index.html
+          cp survivors/ads.js mobile/app/src/main/assets/www/ads.js
+
+      - name: Commit synced files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add survivors/assets mobile/app/src/main/assets/www
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+          else
+            git commit -m "Add CC0 sprite assets and sync mobile www"
+            git push
+          fi
