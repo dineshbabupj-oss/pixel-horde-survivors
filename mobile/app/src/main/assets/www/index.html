@@ -1,0 +1,1956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<link rel="icon" href="data:," />
+<title>Pixel Horde Survivors</title>
+<style>
+  :root {
+    --ink: #f6f0dc;
+    --gold: #ffd257;
+    --panel: #171326;
+    --line: #3b3352;
+    --pink: #ff6b8b;
+    --sky: #6fd3ff;
+    --green: #7dffb0;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background: #0b0912 radial-gradient(circle at 50% 0%, #201a35 0%, #0b0912 70%);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
+    touch-action: none;
+    user-select: none;
+    overflow-x: hidden;
+  }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 8px; }
+  #wrap { width: min(100%, 960px); position: relative; }
+
+  /* ---------- HUD ---------- */
+  #hud { padding: 6px 10px 8px; margin-bottom: 6px; background: var(--panel); border: 2px solid var(--line); border-radius: 10px; }
+  .hud-row { display: flex; align-items: center; gap: 10px; font-size: 13px; letter-spacing: 1px; }
+  .stat { display: flex; gap: 5px; align-items: baseline; white-space: nowrap; }
+  .stat b { color: var(--gold); font-size: 16px; }
+  #timer { margin: 0 auto; font-size: 18px; font-weight: bold; color: var(--ink); letter-spacing: 2px; }
+  #hpwrap { position: relative; flex: 1; max-width: 150px; height: 14px; background: #2a1e33; border: 1px solid #5a3a52; border-radius: 4px; overflow: hidden; }
+  #hpbar { height: 100%; width: 100%; background: linear-gradient(#ff8aa4, #e03a62); transition: width .12s linear; }
+  #hptext { position: absolute; inset: 0; font-size: 10px; line-height: 14px; text-align: center; color: #fff; text-shadow: 0 1px 0 #000; letter-spacing: 0; }
+  #xpwrap { margin-top: 6px; position: relative; height: 10px; background: #1d1930; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  #xpbar { height: 100%; width: 0%; background: linear-gradient(90deg, #4fb4ff, #9fe6ff); transition: width .1s linear; }
+  #lvlbadge { position: absolute; left: 4px; top: -1px; font-size: 9px; line-height: 10px; color: #0b0912; font-weight: bold; letter-spacing: 0; }
+  #btn-pause {
+    margin-left: auto; cursor: pointer; font-family: inherit; font-size: 12px; padding: 4px 10px;
+    color: var(--ink); background: #2a2440; border: 2px solid var(--line); border-radius: 6px;
+  }
+
+  /* ---------- Stage ---------- */
+  #stage {
+    position: relative; width: 100%; aspect-ratio: 4 / 3;
+    border: 2px solid var(--line); border-radius: 12px; overflow: hidden;
+    background: #23301f; box-shadow: 0 14px 40px rgba(0,0,0,.6), inset 0 0 0 2px #08060e;
+  }
+  canvas#cv { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #hint { text-align: center; font-size: 11px; color: #9d94b8; margin-top: 6px; letter-spacing: .5px; }
+  #hint b { color: var(--ink); }
+
+  .screen {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(11, 9, 18, .82); padding: 12px; gap: 8px; z-index: 5;
+  }
+  .hidden { display: none !important; }
+  h1 {
+    margin: 0; font-size: clamp(22px, 4.4vw, 42px); letter-spacing: 2px; line-height: 1.05;
+    color: var(--gold); text-shadow: 0 3px 0 #7a3d00, 0 0 22px rgba(255, 210, 87, .3);
+  }
+  h1.holy { color: #b78cff; text-shadow: 0 3px 0 #3d1e7a, 0 0 22px rgba(183,140,255,.35); }
+  h1.dead { color: #ff6b8b; text-shadow: 0 3px 0 #6b1028, 0 0 22px rgba(255,107,139,.35); }
+  .sub { margin: 0; font-size: clamp(11px, 1.6vw, 13px); color: #c8bedf; }
+
+  #picks { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 2px; }
+  .pick {
+    cursor: pointer; padding: 6px 8px 5px; width: 108px;
+    background: #201b33; border: 2px solid var(--line); border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    transition: transform .08s ease, border-color .08s ease, background .08s ease;
+  }
+  .pick:hover { transform: translateY(-2px); }
+  .pick.active { border-color: var(--gold); background: #2e2644; box-shadow: 0 0 0 2px rgba(255,210,87,.22), 0 0 14px rgba(255,210,87,.2); }
+  .pick canvas { width: 56px; height: 56px; image-rendering: pixelated; }
+  .pick .nm { font-size: 11px; font-weight: bold; color: var(--ink); }
+  .pick .ds { font-size: 9px; color: #9d94b8; }
+
+  button.btn {
+    cursor: pointer; font-family: inherit; font-weight: bold; letter-spacing: 2px;
+    font-size: clamp(13px, 1.9vw, 17px); padding: 10px 26px; border-radius: 10px;
+    color: #2a1a00; background: linear-gradient(#ffe07a, #ffb52e);
+    border: 2px solid #8a4a00; box-shadow: 0 4px 0 #8a4a00;
+    transition: transform .06s ease, box-shadow .06s ease;
+  }
+  button.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #8a4a00; }
+  button.btn.alt { color: #e9fff2; background: linear-gradient(#3fbf7a, #1f8f55); border-color: #0e5432; box-shadow: 0 4px 0 #0e5432; }
+  button.btn.alt:active { box-shadow: 0 1px 0 #0e5432; }
+  button.btn.small { font-size: 11px; padding: 7px 14px; letter-spacing: 1px; box-shadow: 0 3px 0 #8a4a00; }
+  button.btn.small.alt { box-shadow: 0 3px 0 #0e5432; }
+  button.btn[disabled] { filter: grayscale(.8); opacity: .5; cursor: default; }
+  .btnrow { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+
+  .rules { font-size: clamp(10px, 1.4vw, 12px); color: #b5abd0; line-height: 1.55; max-width: 470px; }
+  .rules span { color: var(--gold); }
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px;
+    background: #2a2440; border: 1px solid var(--line); color: var(--sky);
+  }
+  .pill.gold { color: var(--gold); }
+
+  /* ---------- Level up cards ---------- */
+  #cards { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
+  .card {
+    cursor: pointer; width: 138px; padding: 10px 8px 9px; text-align: center;
+    background: #221c38; border: 2px solid var(--line); border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: transform .08s ease, border-color .08s ease;
+  }
+  .card:hover { transform: translateY(-3px); border-color: var(--gold); }
+  .card .ico {
+    width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
+    font-size: 26px; background: #151126; border-radius: 10px; border: 1px solid var(--line);
+  }
+  .card .nm { font-size: 12px; font-weight: bold; color: var(--gold); letter-spacing: .5px; }
+  .card .ds { font-size: 10px; color: #c8bedf; line-height: 1.35; min-height: 40px; }
+  .card .key { font-size: 9px; color: #7f769c; }
+  .card.new { border-color: #6fd3ff; box-shadow: 0 0 14px rgba(111,211,255,.18); }
+  .card.new .nm { color: var(--sky); }
+
+  /* ---------- Stats on result screen ---------- */
+  #result-stats { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #c8bedf; }
+  #result-stats b { display: block; font-size: 20px; color: var(--ink); letter-spacing: 0; }
+  #result-stats .gold b { color: var(--gold); }
+  #result-new { color: var(--sky); font-size: 12px; letter-spacing: 2px; min-height: 14px; }
+
+  /* ---------- Stage picker + shop ---------- */
+  #stages { margin-top: 2px; }
+  .stage-btn { cursor: pointer; font-family: inherit; font-size: 11px; padding: 5px 12px; border-radius: 20px; color: #c8bedf; background: #2a2440; border: 2px solid var(--line); }
+  .stage-btn.active { color: #2a1a00; background: linear-gradient(#ffe07a, #ffb52e); border-color: #8a4a00; font-weight: bold; }
+  #stage-desc { min-height: 14px; font-size: 11px; }
+  .card.evo { border-color: var(--gold); background: #33270f; box-shadow: 0 0 16px rgba(255, 210, 87, .4); }
+  .card.evo .ico { background: #4a3510; }
+  #shop-list { display: grid; gap: 6px; width: min(420px, 96%); max-height: 60%; overflow-y: auto; }
+  .shop-row { display: flex; align-items: center; gap: 8px; background: #201b33; border: 2px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 11px; text-align: left; }
+  .shop-row .info { flex: 1; }
+  .shop-row .nm { color: var(--gold); font-weight: bold; font-size: 12px; }
+  .shop-row .ds { color: #c8bedf; font-size: 10px; }
+  .shop-row button { font-family: inherit; font-size: 10px; font-weight: bold; padding: 6px 8px; border-radius: 6px; cursor: pointer; color: #2a1a00; background: linear-gradient(#ffe07a, #ffb52e); border: 2px solid #8a4a00; white-space: nowrap; }
+  .shop-row button[disabled] { filter: grayscale(.8); opacity: .5; cursor: default; }
+
+  /* ---------- Simulated ad (web only) ---------- */
+  #adbox {
+    position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px; text-align: center;
+    background: #05040a; color: #fff; padding: 16px;
+  }
+  #adbox .tag { font-size: 10px; letter-spacing: 2px; color: #8f86a8; border: 1px solid #3b3352; padding: 2px 8px; border-radius: 4px; }
+  #adbox .fake { width: min(300px, 80%); height: 120px; border-radius: 10px; border: 2px dashed #5a4f7a; display: flex; align-items: center; justify-content: center; color: #b5abd0; font-size: 12px; background: linear-gradient(135deg, #1a1630, #2a1f4a); }
+  #ad-track { width: min(300px, 80%); height: 8px; background: #241f38; border-radius: 4px; overflow: hidden; }
+  #ad-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #ffd257, #ff8fae); }
+  #ad-count { font-size: 13px; color: var(--gold); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div class="hud-row">
+      <div id="hpwrap"><div id="hpbar"></div><div id="hptext">100 / 100</div></div>
+      <div id="timer">0:00</div>
+      <div class="stat">KILLS <b id="kills">0</b></div>
+      <div class="stat">COINS <b id="coins">0</b></div>
+      <button id="btn-pause" title="Pause">II</button>
+    </div>
+    <div id="xpwrap"><div id="xpbar"></div><div id="lvlbadge">LV 1</div></div>
+  </div>
+
+  <div id="stage">
+    <canvas id="cv" width="480" height="360"></canvas>
+
+    <!-- Main menu -->
+    <div id="menu" class="screen">
+      <h1>PIXEL HORDE SURVIVORS</h1>
+      <p class="sub">BIG EDITION · 6 weapons · 2 stages · 3 bosses · 3 heroes</p>
+      <div id="picks"></div>
+      <div id="stages" class="btnrow"></div>
+      <p class="sub" id="stage-desc"></p>
+      <div class="btnrow">
+        <button class="btn" id="btn-play">PLAY</button>
+        <button class="btn small alt" id="btn-shop">SHOP</button>
+        <button class="btn small alt" id="btn-coins">FREE +100 COINS (AD)</button>
+      </div>
+      <div class="rules">
+        <span>WASD / Arrows</span> move, or <span>hold / drag</span> on the field. Your weapons fire on their own.<br>
+        Collect gems to level up. Reach <span>Lv 8</span> to <span>EVOLVE</span> a maxed weapon. Bosses at 1:15, 2:30 and 5:00.<br>
+        Best time: <span id="best-time">0:00</span> · Coins: <span id="menu-coins">0</span>
+      </div>
+    </div>
+
+    <!-- Level up -->
+    <div id="levelup" class="screen hidden">
+      <h1 class="holy">LEVEL UP!</h1>
+      <p class="sub">Pick one upgrade</p>
+      <div id="cards"></div>
+      <p class="sub">Press 1, 2 or 3</p>
+    </div>
+
+    <!-- Paused -->
+    <div id="paused" class="screen hidden">
+      <h1 class="holy">PAUSED</h1>
+      <div class="btnrow">
+        <button class="btn" id="btn-resume">RESUME</button>
+        <button class="btn small alt" id="btn-quit">QUIT RUN</button>
+      </div>
+    </div>
+
+    <!-- Shop -->
+    <div id="shop" class="screen hidden">
+      <h1 class="holy">UPGRADE SHOP</h1>
+      <p class="sub">Permanent upgrades. Coins: <span id="shop-coins" class="pill gold">0</span></p>
+      <div id="shop-list"></div>
+      <button class="btn small" id="btn-shop-back">BACK</button>
+    </div>
+
+    <!-- Result -->
+    <div id="result" class="screen hidden">
+      <h1 id="result-title">YOU DIED</h1>
+      <div id="result-new"></div>
+      <div id="result-stats">
+        <div>TIME<b id="r-time">0:00</b></div>
+        <div>KILLS<b id="r-kills">0</b></div>
+        <div>LEVEL<b id="r-level">1</b></div>
+        <div class="gold">COINS<b id="r-coins">0</b></div>
+      </div>
+      <div class="btnrow">
+        <button class="btn alt hidden" id="btn-revive">REVIVE (WATCH AD)</button>
+        <button class="btn" id="btn-again">PLAY AGAIN</button>
+        <button class="btn small" id="btn-menu">MENU</button>
+      </div>
+      <p class="sub" id="result-hint">Press Space to play again</p>
+    </div>
+
+    <!-- Simulated rewarded ad -->
+    <div id="adbox" class="hidden">
+      <span class="tag">TEST AD</span>
+      <div class="fake">Your ad plays here on the phone<br>(AdMob rewarded)</div>
+      <div id="ad-track"><div id="ad-bar"></div></div>
+      <div id="ad-count">Your reward is ready in 3...</div>
+    </div>
+  </div>
+  <div id="hint"><b>WASD / Arrows</b> move · <b>Drag</b> on mobile · <b>P / Esc</b> pause · <b>Space</b> start / retry</div>
+</div>
+
+<script src="ads.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const W = 480, H = 360;
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const $ = id => document.getElementById(id);
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+  const fmtTime = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+  // ---------- heroes (clean-room walk sheets from nb3-pixel-character-craft) ----------
+  // Rows: 0 S (down), 1 E (right), 2 N (up / back), 3 W (left). 8 frames per row.
+  const CHARS = [
+    { id: 'chibi',  name: 'PALADIN',   desc: '+30 HP · Holy Nova',   sheet: 'assets/west_fantasy_chibi_32_walk_4dir.png', cell: 32, footY: 27, scale: 2, start: 'nova',  maxHp: 30, dmg: 0, spd: 0 },
+    { id: 'cozy',   name: 'CITY GIRL', desc: '+15% speed · Blade Ring', sheet: 'assets/jp_urban_cozy_48_walk_4dir.png',       cell: 48, footY: 40, scale: 1, start: 'orbit', maxHp: 0, dmg: 0, spd: 0.15 },
+    { id: 'studio', name: 'SWORDSMAN', desc: '+15% damage · Bolt',    sheet: 'assets/cn_wuxia_studio_64_walk_4dir.png',      cell: 64, footY: 51, scale: 1, start: 'bolt',  maxHp: 0, dmg: 0.15, spd: 0 },
+  ];
+  const images = {};
+  let imagesReady = 0;
+  CHARS.forEach(c => {
+    const im = new Image();
+    im.onload = () => { imagesReady++; };
+    im.src = c.sheet;
+    images[c.id] = im;
+  });
+  ['calico_cat_1x.png', 'shiba_inu_1x.png'].forEach(n => {
+    const im = new Image();
+    im.src = 'assets/' + n;
+    images[n] = im;
+  });
+
+  // ---------- persistence ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('phs_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('phs_' + k, JSON.stringify(v)); } catch (e) {} },
+  };
+  const STAGES = [
+    { id: 'grave', name: 'GRAVEYARD', desc: 'Twilight Graveyard: balanced. Bosses at 1:15, 2:30 and 5:00.', hpMul: 1, speedMul: 1, coinMul: 1 },
+    { id: 'frost', name: 'FROST CAVERN', desc: 'Frost Cavern: foes are 15% tougher and 8% faster, but you earn 20% more coins.', hpMul: 1.15, speedMul: 1.08, coinMul: 1.2 },
+  ];
+  const SHOP_DEFS = [
+    { id: 'vit', name: 'VITALITY', desc: '+15 start HP per level', max: 5, cost: l => 60 * (l + 1) },
+    { id: 'might', name: 'MIGHT', desc: '+6% damage per level', max: 5, cost: l => 80 * (l + 1) },
+    { id: 'agi', name: 'AGILITY', desc: '+4% move speed per level', max: 5, cost: l => 60 * (l + 1) },
+    { id: 'greed', name: 'GREED', desc: '+15% coins from runs per level', max: 5, cost: l => 100 * (l + 1) },
+    { id: 'revive', name: 'SECOND WIND', desc: '+1 revive on every run', max: 1, cost: l => 300 },
+  ];
+  const savedStage = store.get('stage', 0);
+  let selectedStage = savedStage === 1 ? 1 : 0;
+  let bestTime = store.get(selectedStage === 0 ? 'bestTime' : 'bestTime_' + STAGES[selectedStage].id, 0);
+  let coins = store.get('coins', 0);
+  let shop = Object.assign({ vit: 0, might: 0, agi: 0, greed: 0, revive: 0 }, store.get('shop', {}));
+  let selected = 0;
+
+  // ---------- sound ----------
+  let actx = null;
+  function audio() {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
+    return actx;
+  }
+  function blip(freq, dur, type, vol, slideTo) {
+    const a = audio();
+    if (!a) return;
+    if (a.state === 'suspended') a.resume();
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(freq, a.currentTime);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, a.currentTime + dur);
+    g.gain.setValueAtTime(vol || 0.06, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
+    o.connect(g); g.connect(a.destination);
+    o.start(); o.stop(a.currentTime + dur + 0.02);
+  }
+  const sfx = {
+    shoot() { blip(880, 0.04, 'square', 0.022, 620); },
+    hit() { blip(300, 0.04, 'square', 0.03, 180); },
+    kill() { blip(220, 0.07, 'triangle', 0.05, 110); },
+    gem() { blip(1040, 0.05, 'square', 0.028, 1320); },
+    levelup() { blip(520, 0.09, 'square', 0.07, 780); setTimeout(() => blip(780, 0.1, 'square', 0.07, 1040), 90); setTimeout(() => blip(1040, 0.16, 'square', 0.07, 1320), 190); },
+    hurt() { blip(180, 0.16, 'sawtooth', 0.1, 70); },
+    pickup() { blip(660, 0.07, 'triangle', 0.06, 990); },
+    boss() { blip(110, 0.35, 'sawtooth', 0.1, 60); setTimeout(() => blip(90, 0.45, 'sawtooth', 0.1, 45), 260); },
+    win() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => blip(f, 0.16, 'square', 0.07), i * 130)); },
+    dead() { blip(300, 0.2, 'sawtooth', 0.09, 110); setTimeout(() => blip(200, 0.35, 'sawtooth', 0.09, 70), 180); },
+    buy() { blip(700, 0.07, 'square', 0.06, 1100); },
+  };
+
+  // ---------- background ----------
+  function makeBackground() {
+    const bg = document.createElement('canvas');
+    bg.width = W; bg.height = H;
+    const c = bg.getContext('2d');
+    let seed = 77031;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    // twilight grass
+    for (let ty = 0; ty < H / 16; ty++) {
+      for (let tx = 0; tx < W / 16; tx++) {
+        const n = (tx * 7 + ty * 11 + ((tx * ty) % 5)) % 4;
+        c.fillStyle = ['#2c4b36', '#2a4834', '#30523a', '#2b4a35'][n];
+        c.fillRect(tx * 16, ty * 16, 16, 16);
+        if ((tx + ty * 3) % 5 === 0) {
+          c.fillStyle = '#3c6144';
+          c.fillRect(tx * 16 + 4, ty * 16 + 5, 2, 3);
+          c.fillRect(tx * 16 + 9, ty * 16 + 10, 2, 2);
+        }
+      }
+    }
+    // old stone circle in the center
+    const cx = W / 2, cy = H / 2 + 12;
+    c.fillStyle = '#3b3b47';
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      c.fillRect(Math.round(cx + Math.cos(a) * 84 - 3), Math.round(cy + Math.sin(a) * 66 - 2), 6, 4);
+    }
+    c.fillStyle = '#33333e';
+    c.fillRect(cx - 40, cy - 30, 80, 60);
+    c.fillStyle = '#3f3f4c';
+    c.fillRect(cx - 38, cy - 28, 76, 3);
+    c.fillStyle = '#4b3a63';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      c.fillRect(Math.round(cx + Math.cos(a) * 34 - 1), Math.round(cy + Math.sin(a) * 24 - 1), 2, 2);
+    }
+    // tombstones, candles, dead trees, flowers
+    for (let i = 0; i < 34; i++) {
+      const x = 22 + Math.floor(rnd() * (W - 44));
+      const y = 36 + Math.floor(rnd() * (H - 70));
+      if (dist(x, y, cx, cy) < 92) continue;
+      const k = rnd();
+      if (k < 0.32) {
+        // tombstone
+        c.fillStyle = '#6f6f7e'; c.fillRect(x - 6, y - 9, 12, 13);
+        c.fillStyle = '#88889a'; c.fillRect(x - 5, y - 10, 10, 3);
+        c.fillStyle = '#4c4c59'; c.fillRect(x - 3, y - 6, 2, 5); c.fillRect(x - 4, y - 4, 4, 2);
+        c.fillStyle = '#1f2a22'; c.fillRect(x - 7, y + 4, 14, 2);
+      } else if (k < 0.55) {
+        // candle with glow
+        c.fillStyle = 'rgba(255, 180, 80, 0.12)'; c.fillRect(x - 6, y - 12, 12, 12);
+        c.fillStyle = '#d8cfa8'; c.fillRect(x - 2, y - 5, 4, 8);
+        c.fillStyle = '#ffb52e'; c.fillRect(x - 1, y - 8, 2, 3);
+        c.fillStyle = '#fff0a0'; c.fillRect(x - 1, y - 9, 2, 2);
+      } else if (k < 0.75) {
+        // dead tree
+        c.fillStyle = '#3d2c26'; c.fillRect(x - 2, y - 16, 4, 16);
+        c.fillRect(x - 8, y - 13, 7, 3); c.fillRect(x + 2, y - 18, 7, 3);
+        c.fillRect(x - 10, y - 16, 3, 4); c.fillRect(x + 7, y - 21, 3, 4);
+      } else if (k < 0.9) {
+        // bush
+        c.fillStyle = '#1f3a2a'; c.fillRect(x - 6, y - 5, 12, 8);
+        c.fillStyle = '#2d5439'; c.fillRect(x - 5, y - 6, 10, 4);
+        c.fillStyle = '#3f7050'; c.fillRect(x - 3, y - 6, 4, 2);
+      } else {
+        // pale flower
+        c.fillStyle = '#6c8fa8'; c.fillRect(x, y + 2, 1, 3);
+        c.fillStyle = '#b9d6ea'; c.fillRect(x - 1, y, 3, 2);
+      }
+    }
+    // dark vignette border walls (invisible fence made of stones)
+    c.fillStyle = 'rgba(8, 8, 14, 0.55)';
+    c.fillRect(0, 0, W, 8); c.fillRect(0, H - 8, W, 8); c.fillRect(0, 0, 8, H); c.fillRect(W - 8, 0, 8, H);
+    return bg;
+  }
+  function tintedBg(src, filter) {
+    const b = document.createElement('canvas');
+    b.width = W; b.height = H;
+    const c = b.getContext('2d');
+    c.filter = filter;
+    c.drawImage(src, 0, 0);
+    return b;
+  }
+  const bgCanvas = {
+    grave: makeBackground(),
+    frost: tintedBg(makeBackground(), 'hue-rotate(150deg) saturate(0.75) brightness(1.12)'),
+  };
+
+  // ---------- bounds ----------
+  const B = { x0: 22, x1: W - 22, y0: 38, y1: H - 22 };
+  const MINI_BOSS_TIME = 75, BOSS_TIME_1 = 150, BOSS_TIME_2 = 300;
+
+  // ---------- game state ----------
+  const G = {
+    mode: 'menu',            // menu | playing | levelup | paused | result
+    t: 0, runTime: 0, kills: 0, coinsRun: 0,
+    enemies: [], shots: [], eshots: [], gems: [], pickups: [], parts: [], floats: [], arcs: [],
+    spawnAcc: 0, bossIndex: 0, petsGiven: 0,
+    revivesUsed: 0, resultShown: false, shake: 0, hurtFlash: 0,
+    player: null, choices: [],
+  };
+  const keys = Object.create(null);
+  const pointer = { active: false, x: 0, y: 0 };
+  const heroRad = 10;
+
+  function newPlayer() {
+    const ch = CHARS[selected];
+    const maxHp = 100 + (ch.maxHp || 0) + shop.vit * 15;
+    const p = {
+      x: W / 2, y: H / 2 + 34, dir: 0, frame: 2, anim: 0, moving: false,
+      hp: maxHp, maxHp, baseSpeed: 112, level: 1, xp: 0, xpNext: 4,
+      invuln: 0, flash: 0,
+      dmgMult: 1 + (ch.dmg || 0) + shop.might * 0.06,
+      cdMult: 1, magnetMult: 1, speedMult: 1 + (ch.spd || 0) + shop.agi * 0.04,
+      crit: 0.05, armor: 0,
+      bolt: { lv: 0, cd: 0.25 },
+      orbit: { lv: 0, ang: 0, hits: new Map() },
+      nova: { lv: 0, cd: 1.2, ring: null },
+      aura: { lv: 0, radius: 0, tick: 0, flash: 0 },
+      boom: { lv: 0, cd: 0, list: [] },
+      chain: { lv: 0, cd: 0 },
+      pets: [],
+    };
+    p[ch.start].lv = 1;
+    return p;
+  }
+
+  // ---------- particles / text ----------
+  function burst(x, y, color, n, spd) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = (0.35 + Math.random() * 0.9) * (spd || 60);
+      G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 18, life: 0.3 + Math.random() * 0.3, max: 0.6, color, size: Math.random() < 0.5 ? 2 : 3 });
+    }
+  }
+  function floatText(x, y, text, color, big) {
+    G.floats.push({ x, y, text, color: color || '#ffffff', life: big ? 1.3 : 0.7, max: big ? 1.3 : 0.7, big: !!big });
+  }
+
+  // ---------- enemies ----------
+  const ETYPES = {
+    slime: { hp: 14, speed: 27, r: 8, dmg: 8, xp: 1 },
+    bat:   { hp: 8,  speed: 60, r: 7, dmg: 6, xp: 1 },
+    skel:  { hp: 22, speed: 36, r: 8, dmg: 9, xp: 2 },
+    ghost: { hp: 18, speed: 48, r: 8, dmg: 10, xp: 2 },
+    brute: { hp: 80, speed: 23, r: 12, dmg: 15, xp: 4 },
+    queen: { hp: 750, speed: 28, r: 15, dmg: 16, xp: 24, boss: true },
+    reaper:{ hp: 1500, speed: 33, r: 19, dmg: 22, xp: 30, boss: true },
+    king:  { hp: 3200, speed: 38, r: 22, dmg: 28, xp: 60, boss: true },
+  };
+  function spawnEnemy(kind, x, y) {
+    const t = ETYPES[kind];
+    const stg = STAGES[selectedStage];
+    const scale = (1 + G.runTime * 0.012) * stg.hpMul;
+    const hp = Math.round(t.hp * (t.boss ? stg.hpMul : scale));
+    const e = {
+      kind, x, y, r: t.r, hp, maxHp: hp,
+      speed: t.speed * (t.boss ? 1 : (1 + G.runTime * 0.0012) * stg.speedMul),
+      dmg: Math.round(t.dmg * (1 + G.runTime * 0.002)),
+      xp: t.xp, boss: !!t.boss, elite: false, flash: 0, phase: Math.random() * 6.28, wob: Math.random() * 6.28,
+      hue: Math.floor(Math.random() * 3), shootCd: 2.0, kbx: 0, kby: 0,
+    };
+    // elite foes: tougher, gold crown, big XP and a treasure chest
+    if (!t.boss && G.runTime > 40 && Math.random() < 0.035) {
+      e.elite = true;
+      e.hp = e.maxHp = Math.round(e.hp * 3.2);
+      e.xp *= 4;
+      e.dmg = Math.round(e.dmg * 1.3);
+      e.r = Math.round(e.r * 1.15);
+    }
+    G.enemies.push(e);
+    return e;
+  }
+  function edgePoint() {
+    const side = Math.floor(Math.random() * 4);
+    if (side === 0) return { x: rand(B.x0, B.x1), y: B.y0 - 6 };
+    if (side === 1) return { x: rand(B.x0, B.x1), y: B.y1 + 6 };
+    if (side === 2) return { x: B.x0 - 6, y: rand(B.y0, B.y1) };
+    return { x: B.x1 + 6, y: rand(B.y0, B.y1) };
+  }
+  function spawnWave() {
+    const n = 1 + Math.floor(G.runTime / 32);
+    for (let i = 0; i < n; i++) {
+      if (G.enemies.length >= 175) return;
+      const p = edgePoint();
+      const r = Math.random();
+      let kind = 'slime';
+      if (G.runTime > 15 && r < 0.32) kind = 'bat';
+      else if (G.runTime > 30 && r < 0.5) kind = 'skel';
+      else if (G.runTime > 48 && r < 0.68) kind = 'ghost';
+      else if (G.runTime > 55 && r > 0.9) kind = 'brute';
+      spawnEnemy(kind, p.x, p.y);
+    }
+  }
+
+  // ---------- gems / pickups ----------
+  function dropGem(x, y, val) {
+    G.gems.push({ x: x + rand(-4, 4), y: y + rand(-4, 4), val, phase: Math.random() * 6.28, magnet: false });
+  }
+  function spawnPetPickup(kind) {
+    const x = rand(B.x0 + 40, B.x1 - 40), y = rand(B.y0 + 30, B.y1 - 30);
+    G.pickups.push({ kind, x, y, phase: Math.random() * 6.28, life: 9999 });
+  }
+
+  // ---------- damage ----------
+  function damageEnemy(e, dmg, srcX, srcY) {
+    const pl = G.player;
+    let crit = false;
+    if (pl && Math.random() < pl.crit) { dmg *= 2; crit = true; }
+    e.hp -= dmg;
+    e.flash = 0.12;
+    floatText(e.x + rand(-4, 4), e.y - e.r - 4, Math.round(dmg) + (crit ? '!' : ''), crit ? '#ffb52e' : '#ffe98a');
+    if (srcX !== undefined) {
+      const d = Math.hypot(e.x - srcX, e.y - srcY) || 1;
+      const kb = e.boss ? 0 : 26;
+      e.kbx += ((e.x - srcX) / d) * kb;
+      e.kby += ((e.y - srcY) / d) * kb;
+    }
+    if (e.hp <= 0) killEnemy(e, true);
+  }
+  function killEnemy(e, drop) {
+    const i = G.enemies.indexOf(e);
+    if (i < 0) return;
+    G.enemies.splice(i, 1);
+    G.kills++;
+    burst(e.x, e.y, e.boss ? '#b78cff' : ['#a45cff', '#ff5c7a', '#ffa63d', '#7dffb0'][e.hue % 4], e.boss ? 34 : 8, e.boss ? 130 : 70);
+    if (e.boss) {
+      sfx.boss();
+      G.shake = 12;
+      const names = { queen: 'SLIME QUEEN DEFEATED!', reaper: 'REAPER DEFEATED!', king: 'REAPER KING DEFEATED!' };
+      floatText(W / 2, H / 2 - 40, names[e.kind] || 'BOSS DEFEATED!', '#ffd257', true);
+      for (let k = 0; k < 12; k++) dropGem(e.x + rand(-24, 24), e.y + rand(-18, 18), 8);
+      G.pickups.push({ kind: 'chest', x: e.x, y: e.y, phase: 0, life: 30 });
+      G.player.hp = Math.min(G.player.maxHp, G.player.hp + 50);
+      if (e.kind === 'king') { victory(); return; }
+    } else if (drop) {
+      dropGem(e.x, e.y, e.xp);
+      if (e.elite) {
+        dropGem(e.x + 8, e.y, 6);
+        G.pickups.push({ kind: 'chest', x: e.x, y: e.y - 6, phase: 0, life: 30 });
+        floatText(e.x, e.y - 26, 'ELITE!', '#ffd257');
+      }
+      if (Math.random() < 0.035) G.pickups.push({ kind: 'heart', x: e.x, y: e.y, phase: 0, life: 12 });
+      if (Math.random() < 0.5) sfx.kill();
+    }
+  }
+
+  // ---------- weapons ----------
+  function nearestEnemy(x, y, maxD, skip) {
+    let best = null, bd = maxD || 1e9;
+    for (const e of G.enemies) {
+      if (skip && skip.has(e)) continue;
+      const d = dist(x, y, e.x, e.y);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+  function updateWeapons(dt) {
+    const p = G.player;
+    // BOLT
+    if (p.bolt.lv > 0) {
+    p.bolt.cd -= dt;
+    if (p.bolt.cd <= 0) {
+      const lv = Math.min(5, p.bolt.lv);
+      const evo = p.bolt.lv >= 6;
+      const count = evo ? 5 : 1 + Math.floor((lv - 1) / 2);
+      const cd = (evo ? 0.28 : Math.max(0.3, 0.78 - (lv - 1) * 0.05)) * p.cdMult;
+      const picked = new Set();
+      let fired = false;
+      for (let i = 0; i < count; i++) {
+        const t = nearestEnemy(p.x, p.y - 12, 260, picked);
+        if (!t) break;
+        picked.add(t);
+        const ang = Math.atan2((t.y - 8) - (p.y - 12), t.x - p.x);
+        const dmg = (evo ? 64 : 16 + (lv - 1) * 6) * p.dmgMult;
+        G.shots.push({
+          x: p.x, y: p.y - 14, vx: Math.cos(ang) * 250, vy: Math.sin(ang) * 250,
+          life: 1.3, dmg, pierce: evo ? 3 : (lv >= 4 ? 1 : 0), hit: new Set(), r: 5,
+        });
+        fired = true;
+      }
+      p.bolt.cd = fired ? cd : 0.1;
+      if (fired) sfx.shoot();
+    }
+    }
+    // ORBIT
+    const orb = p.orbit;
+    if (orb.lv > 0) {
+      const evo = orb.lv >= 6, lv = Math.min(5, orb.lv);
+      orb.ang += dt * 2.6;
+      const n = evo ? 6 : (lv >= 4 ? 4 : (lv >= 2 ? 3 : 2));
+      const radius = evo ? 58 : (lv >= 4 ? 50 : 42);
+      const dmg = (evo ? 34 : 8 + (lv - 1) * 3.2) * p.dmgMult;
+      const hitGap = evo ? 0.28 : 0.42;
+      for (let i = 0; i < n; i++) {
+        const a = orb.ang + (i / n) * Math.PI * 2;
+        const ox = p.x + Math.cos(a) * radius, oy = p.y - 12 + Math.sin(a) * radius * 0.8;
+        for (const e of G.enemies) {
+          if (dist(ox, oy, e.x, e.y) < e.r + 6) {
+            const last = orb.hits.get(e) || -9;
+            if (G.t - last > hitGap) {
+              orb.hits.set(e, G.t);
+              damageEnemy(e, dmg, p.x, p.y);
+            }
+          }
+        }
+      }
+      if (orb.hits.size > 400) orb.hits.clear();
+    }
+    // NOVA
+    const nv = p.nova;
+    if (nv.lv > 0) {
+      const evo = nv.lv >= 6, lv = Math.min(5, nv.lv);
+      nv.cd -= dt;
+      if (nv.cd <= 0 && !nv.ring) {
+        const maxR = evo ? 130 : (lv >= 3 ? 78 : 64) + (lv >= 5 ? 10 : 0);
+        nv.ring = { r: 8, maxR, dmg: (evo ? 80 : 18 + (lv - 1) * 8) * p.dmgMult, hit: new Set() };
+        nv.cd = (evo ? 1.5 : Math.max(1.4, 2.4 - (lv - 1) * 0.16)) * p.cdMult + 0.6;
+        blip(240, 0.12, 'sine', 0.05, 480);
+      }
+      if (nv.ring) {
+        const ring = nv.ring;
+        ring.r += dt * 250;
+        for (const e of G.enemies) {
+          if (ring.hit.has(e)) continue;
+          const d = dist(p.x, p.y - 12, e.x, e.y);
+          if (d <= ring.r + e.r) {
+            ring.hit.add(e);
+            damageEnemy(e, ring.dmg, p.x, p.y);
+          }
+        }
+        if (ring.r >= ring.maxR) nv.ring = null;
+      }
+    }
+    // PETS
+    for (const pet of p.pets) {
+      pet.cd -= dt;
+      pet.ang += dt * 1.3;
+      const tx = p.x + Math.cos(pet.ang) * 34, ty = p.y - 6 + Math.sin(pet.ang) * 22;
+      pet.x += (tx - pet.x) * Math.min(1, dt * 6);
+      pet.y += (ty - pet.y) * Math.min(1, dt * 6);
+      pet.step += dt;
+      if (pet.cd <= 0) {
+        let hitAny = false;
+        const rng = pet.kind === 'dog' ? 26 : 30;
+        const pd = (pet.kind === 'dog' ? 16 + pet.lv * 4 : 10 + pet.lv * 3) * p.dmgMult;
+        for (const e of G.enemies.slice()) {
+          if (dist(pet.x, pet.y, e.x, e.y) < e.r + rng) {
+            damageEnemy(e, pd, pet.x, pet.y);
+            hitAny = true;
+          }
+        }
+        pet.cd = hitAny ? 0.5 : 0.15;
+        pet.bite = hitAny ? 0.15 : 0;
+      }
+      if (pet.bite > 0) pet.bite -= dt;
+    }
+    // FLAME AURA
+    const au = p.aura;
+    if (au.lv > 0) {
+      const evo = au.lv >= 6, lv = Math.min(5, au.lv);
+      au.radius = evo ? 64 : 30 + lv * 4;
+      au.tick -= dt;
+      if (au.tick <= 0) {
+        au.tick = evo ? 0.3 : 0.45;
+        const dmg = (evo ? 34 : 6 + lv * 4) * p.dmgMult;
+        au.flash = 0.18;
+        for (const e of G.enemies.slice()) {
+          if (dist(p.x, p.y - 12, e.x, e.y) < au.radius + e.r) damageEnemy(e, dmg, p.x, p.y);
+        }
+      }
+      if (au.flash > 0) au.flash -= dt;
+    }
+    // SPIN AXE (boomerang)
+    const bm = p.boom;
+    if (bm.lv > 0) {
+      const evo = bm.lv >= 6, lv = Math.min(5, bm.lv);
+      bm.cd -= dt;
+      if (bm.cd <= 0) {
+        const count = evo ? 3 : (lv >= 3 ? 2 : 1);
+        let thrown = 0;
+        for (const e of G.enemies) {
+          if (thrown >= count) break;
+          if (dist(p.x, p.y - 12, e.x, e.y) > 240) continue;
+          let dup = false;
+          for (const a of bm.list) if (a.target === e) dup = true;
+          if (dup) continue;
+          const ang = Math.atan2(e.y - (p.y - 12), e.x - p.x);
+          bm.list.push({
+            x: p.x, y: p.y - 12, vx: Math.cos(ang) * 210, vy: Math.sin(ang) * 210, life: 0, out: true,
+            max: evo ? 170 : 130, spin: 0, hit: new Map(), target: e, r: evo ? 11 : 9,
+            dmg: (evo ? 55 : 18 + (lv - 1) * 8) * p.dmgMult,
+          });
+          thrown++;
+        }
+        bm.cd = (thrown ? (evo ? 0.95 : Math.max(0.9, 1.7 - (lv - 1) * 0.14)) : 0.15) * p.cdMult;
+        if (thrown) blip(520, 0.06, 'triangle', 0.04, 320);
+      }
+      for (let i = bm.list.length - 1; i >= 0; i--) {
+        const a = bm.list[i];
+        a.spin += dt * 16;
+        a.life += dt;
+        if (a.out) {
+          a.x = clamp(a.x + a.vx * dt, 6, W - 6);
+          a.y = clamp(a.y + a.vy * dt, 6, H - 6);
+          if (dist(a.x, a.y, p.x, p.y - 12) > a.max || a.life > 0.62) a.out = false;
+        } else {
+          const dx = p.x - a.x, dy = (p.y - 12) - a.y, d = Math.hypot(dx, dy) || 1;
+          a.x += (dx / d) * 260 * dt; a.y += (dy / d) * 260 * dt;
+          if (d < 14) { bm.list.splice(i, 1); continue; }
+        }
+        for (const e of G.enemies.slice()) {
+          if (dist(a.x, a.y, e.x, e.y) < e.r + a.r) {
+            const last = a.hit.get(e);
+            if (last === undefined || a.life - last > 0.32) {
+              a.hit.set(e, a.life);
+              damageEnemy(e, a.dmg, a.x, a.y);
+            }
+          }
+        }
+      }
+      if (bm.list.length > 20) bm.list.splice(0, bm.list.length - 20);
+    }
+    // CHAIN LIGHTNING
+    const cl = p.chain;
+    if (cl.lv > 0) {
+      const evo = cl.lv >= 6, lv = Math.min(5, cl.lv);
+      cl.cd -= dt;
+      if (cl.cd <= 0) {
+        const first = nearestEnemy(p.x, p.y - 12, 150);
+        if (first) {
+          const jumps = evo ? 8 : lv + 1;
+          const dmg = (evo ? 95 : 20 + (lv - 1) * 9) * p.dmgMult;
+          let fromX = p.x, fromY = p.y - 14, cur = first;
+          const done = new Set();
+          for (let j = 0; j < jumps && cur; j++) {
+            done.add(cur);
+            G.arcs.push({ x1: fromX, y1: fromY, x2: cur.x, y2: cur.y - 6, life: 0.16, max: 0.16 });
+            fromX = cur.x; fromY = cur.y - 6;
+            damageEnemy(cur, dmg * Math.pow(0.88, j), p.x, p.y);
+            cur = nearestEnemy(fromX, fromY, 78, done);
+          }
+          blip(1200, 0.06, 'square', 0.035, 400);
+          cl.cd = (evo ? 0.75 : Math.max(0.7, 1.5 - (lv - 1) * 0.12)) * p.cdMult;
+        } else cl.cd = 0.15;
+      }
+    }
+  }
+  function updateShots(dt) {
+    for (let i = G.shots.length - 1; i >= 0; i--) {
+      const s = G.shots[i];
+      s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+      if (s.life <= 0 || s.x < 0 || s.x > W || s.y < 0 || s.y > H) { G.shots.splice(i, 1); continue; }
+      for (const e of G.enemies.slice()) {
+        if (s.hit.has(e)) continue;
+        if (dist(s.x, s.y, e.x, e.y) < e.r + s.r) {
+          s.hit.add(e);
+          damageEnemy(e, s.dmg, s.x, s.y);
+          sfx.hit();
+          burst(s.x, s.y, '#ffe98a', 3, 40);
+          if (s.pierce > 0) { s.pierce--; } else { G.shots.splice(i, 1); break; }
+        }
+      }
+    }
+    // enemy shots (boss)
+    for (let i = G.eshots.length - 1; i >= 0; i--) {
+      const s = G.eshots[i];
+      s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt; s.phase += dt * 8;
+      if (s.life <= 0 || s.x < 0 || s.x > W || s.y < 0 || s.y > H) { G.eshots.splice(i, 1); continue; }
+      const p = G.player;
+      if (dist(s.x, s.y, p.x, p.y - 14) < 10 + s.r) {
+        G.eshots.splice(i, 1);
+        hurtPlayer(s.dmg, s.x, s.y);
+      }
+    }
+  }
+
+  function hurtPlayer(dmg, sx, sy) {
+    const p = G.player;
+    if (p.invuln > 0 || G.mode !== 'playing') return;
+    dmg = Math.max(1, Math.round(dmg * (1 - p.armor)));
+    p.hp -= dmg;
+    p.invuln = 0.9;
+    p.flash = 0.18;
+    G.shake = 6;
+    G.hurtFlash = 0.35;
+    floatText(p.x, p.y - 40, '-' + dmg, '#ff6b8b');
+    burst(p.x, p.y - 14, '#ff6b8b', 10, 90);
+    sfx.hurt();
+    if (p.hp <= 0) {
+      p.hp = 0;
+      die();
+    }
+  }
+
+  // ---------- level up choices ----------
+  const UPGRADES = {
+    bolt:  { name: 'BOLT', icon: '➤', desc: 'Auto-fires at the nearest enemy.', evo: 'STORM BARRAGE', evoDesc: 'Fires 5 piercing storm bolts at once.' },
+    orbit: { name: 'BLADE RING', icon: '✦', desc: 'Spinning blades circle you and cut nearby foes.', evo: 'BLADE STORM', evoDesc: '6 heavy blades spin in a wider ring.' },
+    nova:  { name: 'HOLY NOVA', icon: '◎', desc: 'A shockwave bursts out from you every few seconds.', evo: 'SUPERNOVA', evoDesc: 'A huge, fast, heavy blast.' },
+    aura:  { name: 'FLAME AURA', icon: '♨', desc: 'Burns all enemies close to you.', evo: 'INFERNO', evoDesc: 'A wider aura that burns much harder and faster.' },
+    boom:  { name: 'SPIN AXE', icon: '✧', desc: 'Throws an axe that flies out and returns.', evo: 'WHIRLWIND', evoDesc: 'Throws 3 great axes that hit hard.' },
+    chain: { name: 'CHAIN LIGHTNING', icon: '⚡', desc: 'Lightning jumps from foe to foe.', evo: 'THUNDER GOD', evoDesc: 'Lightning hits up to 8 foes and strikes often.' },
+  };
+  const WEAPON_IDS = ['bolt', 'orbit', 'nova', 'aura', 'boom', 'chain'];
+  function weaponDesc(id, lv) {
+    const u = UPGRADES[id];
+    if (lv >= 6) return u.evo + ': ' + u.evoDesc;
+    const m = {
+      bolt:  { 2: 'More damage.', 3: '+1 bolt per volley.', 4: 'Bolts pierce + faster fire.', 5: 'Max level! Reach Lv 8 to evolve.' },
+      orbit: { 2: '3 blades instead of 2.', 3: 'Blades deal more damage.', 4: '4 blades, wider ring.', 5: 'Max level! Reach Lv 8 to evolve.' },
+      nova:  { 2: 'More damage.', 3: 'Bigger blast radius.', 4: 'More damage.', 5: 'Max level! Reach Lv 8 to evolve.' },
+      aura:  { 2: 'Bigger and hotter.', 3: 'More burn damage.', 4: 'Wider and hotter.', 5: 'Max level! Reach Lv 8 to evolve.' },
+      boom:  { 2: 'More damage.', 3: 'Throws 2 axes.', 4: 'Faster throws, more damage.', 5: 'Max level! Reach Lv 8 to evolve.' },
+      chain: { 2: 'More damage.', 3: 'Jumps further.', 4: 'More damage, faster strikes.', 5: 'Max level! Reach Lv 8 to evolve.' },
+    };
+    return u.desc + ' ' + ((m[id] || {})[lv] || '');
+  }
+  function buildChoices() {
+    const p = G.player;
+    const pool = [];
+    for (const id of WEAPON_IDS) {
+      const lv = p[id].lv, u = UPGRADES[id];
+      if (lv === 0) pool.push({ id, lv: 1, name: 'NEW: ' + u.name, icon: u.icon, desc: weaponDesc(id, 1), kind: 'new' });
+      else if (lv < 5) pool.push({ id, lv: lv + 1, name: u.name + ' Lv' + (lv + 1), icon: u.icon, desc: weaponDesc(id, lv + 1), kind: 'weapon' });
+      else if (lv === 5 && p.level >= 8) pool.push({ id, lv: 6, name: 'EVOLVE: ' + u.evo, icon: '★', desc: weaponDesc(id, 6), kind: 'evo' });
+    }
+    pool.push({ id: 'dmg', name: 'SHARP EDGE', icon: '⚔', desc: '+15% damage from all weapons.', kind: 'passive' });
+    pool.push({ id: 'speed', name: 'SWIFT BOOTS', icon: '➜', desc: '+10% move speed.', kind: 'passive' });
+    pool.push({ id: 'maxhp', name: 'IRON HEART', icon: '♥', desc: '+25 max HP and heal 25 HP.', kind: 'passive' });
+    pool.push({ id: 'magnet', name: 'GEM MAGNET', icon: '◈', desc: '+35% gem pickup range.', kind: 'passive' });
+    pool.push({ id: 'cd', name: 'QUICK HANDS', icon: '⏱', desc: '+12% attack speed.', kind: 'passive' });
+    pool.push({ id: 'crit', name: 'KEEN EYE', icon: '◆', desc: '+8% chance to deal double damage.', kind: 'passive' });
+    pool.push({ id: 'armor', name: 'DRAGON SCALE', icon: '⛨', desc: '-8% damage taken (max 60%).', kind: 'passive' });
+    if (p.hp < p.maxHp) pool.push({ id: 'heal', name: 'HERB SALVE', icon: '✚', desc: 'Heal 40 HP right now.', kind: 'passive' });
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const weapons = pool.filter(o => o.kind !== 'passive');
+    const picks = [];
+    if (weapons.length) picks.push(weapons[0]);
+    if (weapons.length > 1 && Math.random() < 0.65) picks.push(weapons[1]);
+    const rest = pool.filter(o => !picks.includes(o));
+    while (picks.length < 3 && rest.length) picks.push(rest.shift());
+    G.choices = picks.slice(0, 3);
+    renderChoices();
+  }
+  function renderChoices() {
+    const wrap = $('cards');
+    wrap.innerHTML = '';
+    G.choices.forEach((c, i) => {
+      const el = document.createElement('div');
+      el.className = 'card' + (c.kind === 'new' ? ' new' : (c.kind === 'evo' ? ' evo' : ''));
+      el.innerHTML = `<div class="ico">${c.icon}</div><div class="nm">${c.name}</div><div class="ds">${c.desc}</div><div class="key">[${i + 1}]</div>`;
+      el.addEventListener('click', () => pickChoice(i));
+      wrap.appendChild(el);
+    });
+  }
+  function pickChoice(i) {
+    if (G.mode !== 'levelup') return;
+    const c = G.choices[i];
+    if (!c) return;
+    const p = G.player;
+    if (WEAPON_IDS.includes(c.id)) {
+      const w = p[c.id];
+      w.lv = Math.min(6, w.lv + 1);
+      if (c.lv === 6) { floatText(p.x, p.y - 46, UPGRADES[c.id].evo + '!', '#ffd257', true); sfx.win(); }
+    }
+    else if (c.id === 'dmg') p.dmgMult += 0.15;
+    else if (c.id === 'speed') p.speedMult += 0.10;
+    else if (c.id === 'maxhp') { p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 25); }
+    else if (c.id === 'magnet') p.magnetMult += 0.35;
+    else if (c.id === 'cd') p.cdMult = Math.max(0.45, p.cdMult * 0.88);
+    else if (c.id === 'crit') p.crit = Math.min(0.6, p.crit + 0.08);
+    else if (c.id === 'armor') p.armor = Math.min(0.6, p.armor + 0.08);
+    else if (c.id === 'heal') p.hp = Math.min(p.maxHp, p.hp + 40);
+    blip(760, 0.08, 'square', 0.06, 1040);
+    $('levelup').classList.add('hidden');
+    G.mode = 'playing';
+    syncHud();
+  }
+
+  // ---------- run flow ----------
+  function resetRun() {
+    G.t = 0; G.runTime = 0; G.kills = 0; G.coinsRun = 0;
+    G.enemies.length = 0; G.shots.length = 0; G.eshots.length = 0; G.gems.length = 0;
+    G.pickups.length = 0; G.parts.length = 0; G.floats.length = 0; G.arcs.length = 0;
+    G.spawnAcc = 0; G.bossIndex = 0; G.petsGiven = 0;
+    G.revivesUsed = 0; G.resultShown = false; G.shake = 0; G.hurtFlash = 0;
+    pointer.active = false;
+    G.player = newPlayer();
+  }
+  function hideAllScreens() {
+    ['menu', 'levelup', 'paused', 'result', 'shop'].forEach(id => $(id).classList.add('hidden'));
+  }
+  function maxRevives() { return 1 + (shop.revive || 0); }
+  function startRun() {
+    resetRun();
+    hideAllScreens();
+    G.mode = 'playing';
+    syncHud();
+    blip(440, 0.09, 'square', 0.07, 880);
+  }
+  function pauseGame() {
+    if (G.mode !== 'playing') return;
+    G.mode = 'paused';
+    $('paused').classList.remove('hidden');
+  }
+  function resumeGame() {
+    if (G.mode !== 'paused') return;
+    G.mode = 'playing';
+    $('paused').classList.add('hidden');
+  }
+  function bankCoins() {
+    if (G.coinsRun > 0) { coins += G.coinsRun; store.set('coins', coins); G.coinsRun = 0; }
+  }
+  function showResult(title, isWin, hintText) {
+    bankCoins();
+    G.mode = 'result';
+    G.resultShown = false;
+    hideAllScreens();
+    const tEl = $('result-title');
+    tEl.textContent = title;
+    tEl.className = isWin ? 'holy' : 'dead';
+    $('r-time').textContent = fmtTime(G.runTime);
+    $('r-kills').textContent = G.kills;
+    $('r-level').textContent = G.player.level;
+    $('r-coins').textContent = coins;
+    const newBest = !isWin && G.runTime > bestTime && G.runTime > 5;
+    const bk = selectedStage === 0 ? 'bestTime' : 'bestTime_' + STAGES[selectedStage].id;
+    if (G.runTime > bestTime) { bestTime = G.runTime; store.set(bk, bestTime); }
+    $('result-new').textContent = isWin ? '★ VICTORY ★' : (newBest ? '★ NEW BEST TIME ★' : '');
+    $('result-hint').textContent = hintText || 'Press Space to play again';
+    const revLeft = maxRevives() - G.revivesUsed;
+    $('btn-revive').classList.toggle('hidden', !(!isWin && revLeft > 0));
+    $('btn-revive').textContent = 'REVIVE (WATCH AD)' + (revLeft > 1 ? ' x' + revLeft : '');
+    $('result').classList.remove('hidden');
+    setTimeout(() => { G.resultShown = true; }, 400);
+    syncHud();
+  }
+  function die() {
+    sfx.dead();
+    showResult('YOU DIED', false, G.revivesUsed < maxRevives() ? 'Watch an ad to revive, or press Space to retry' : 'Press Space to play again');
+  }
+  function victory() {
+    sfx.win();
+    showResult('VICTORY!', true);
+  }
+
+  async function watchAdFor(placement) {
+    const res = await window.PixelAds.showRewarded(placement);
+    return !!(res && res.earned);
+  }
+  async function onReviveClick() {
+    if (G.mode !== 'result' || G.revivesUsed >= maxRevives()) return;
+    const btn = $('btn-revive');
+    btn.disabled = true;
+    const ok = await watchAdFor('revive');
+    btn.disabled = false;
+    if (!ok || G.mode !== 'result') return;
+    G.revivesUsed++;
+    const p = G.player;
+    p.hp = Math.round(p.maxHp * 0.6);
+    p.invuln = 3;
+    // clear danger close to the player
+    for (const e of G.enemies.slice()) {
+      if (dist(p.x, p.y, e.x, e.y) < 110 && !e.boss) killEnemy(e, false);
+    }
+    G.eshots.length = 0;
+    G.hurtFlash = 0;
+    hideAllScreens();
+    G.mode = 'playing';
+    floatText(p.x, p.y - 44, 'REVIVED!', '#7dffb0', true);
+    sfx.levelup();
+    syncHud();
+  }
+  function bestKey() {
+    return selectedStage === 0 ? 'bestTime' : 'bestTime_' + STAGES[selectedStage].id;
+  }
+  function selectStage(i) {
+    if (i === selectedStage) return;
+    selectedStage = i;
+    store.set('stage', i);
+    bestTime = store.get(bestKey(), 0);
+    Array.from($('stages').children).forEach((b, j) => b.classList.toggle('active', j === i));
+    $('stage-desc').textContent = STAGES[i].desc;
+    blip(480, 0.06, 'square', 0.05);
+    syncHud();
+  }
+  function renderShop() {
+    const wrap = $('shop-list');
+    wrap.innerHTML = '';
+    $('shop-coins').textContent = coins;
+    SHOP_DEFS.forEach(d => {
+      const lv = shop[d.id] || 0;
+      const maxed = lv >= d.max;
+      const cost = d.cost(lv);
+      const row = document.createElement('div');
+      row.className = 'shop-row';
+      row.innerHTML = `<div class="info"><div class="nm">${d.name} <span class="pill">Lv ${lv}/${d.max}</span></div><div class="ds">${d.desc}</div></div>`;
+      const b = document.createElement('button');
+      b.textContent = maxed ? 'MAX' : cost + ' COINS';
+      b.disabled = maxed || coins < cost;
+      b.addEventListener('click', () => {
+        const cur = shop[d.id] || 0;
+        if (cur >= d.max || coins < d.cost(cur)) return;
+        coins -= d.cost(cur);
+        shop[d.id] = cur + 1;
+        store.set('coins', coins);
+        store.set('shop', shop);
+        sfx.buy();
+        renderShop();
+        syncHud();
+      });
+      row.appendChild(b);
+      wrap.appendChild(row);
+    });
+  }
+  function openShop() {
+    if (G.mode !== 'menu') return;
+    G.mode = 'shop';
+    hideAllScreens();
+    renderShop();
+    $('shop').classList.remove('hidden');
+  }
+  function closeShop() {
+    if (G.mode !== 'shop') return;
+    G.mode = 'menu';
+    hideAllScreens();
+    $('menu').classList.remove('hidden');
+    syncHud();
+  }
+  async function onFreeCoinsClick() {
+    const btn = $('btn-coins');
+    btn.disabled = true;
+    const ok = await watchAdFor('coins');
+    btn.disabled = false;
+    if (ok) {
+      coins += 100;
+      store.set('coins', coins);
+      sfx.buy();
+      syncHud();
+    }
+  }
+
+  // ---------- HUD ----------
+  function syncHud() {
+    const p = G.player || newPlayer();
+    const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+    $('hpbar').style.width = pct + '%';
+    $('hptext').textContent = Math.ceil(Math.max(0, p.hp)) + ' / ' + p.maxHp;
+    const xpPct = Math.max(0, Math.min(100, (p.xp / p.xpNext) * 100));
+    $('xpbar').style.width = xpPct + '%';
+    $('lvlbadge').textContent = 'LV ' + p.level;
+    $('timer').textContent = fmtTime(G.runTime) + ' / 5:00';
+    $('kills').textContent = G.kills;
+    $('coins').textContent = coins + G.coinsRun;
+    $('best-time').textContent = fmtTime(bestTime);
+    $('menu-coins').textContent = coins;
+    $('shop-coins').textContent = coins;
+    $('btn-pause').textContent = G.mode === 'paused' ? '▶' : 'II';
+  }
+
+  // ---------- input ----------
+  addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    if (e.repeat) return;
+    keys[k] = true;
+    if (k === ' ' || k === 'enter') {
+      if (G.mode === 'menu' && imagesReady === CHARS.length) startRun();
+      else if (G.mode === 'result' && G.resultShown) startRun();
+    } else if (k === 'p' || k === 'escape') {
+      if (G.mode === 'playing') pauseGame(); else if (G.mode === 'paused') resumeGame();
+    } else if (G.mode === 'levelup') {
+      if (k === '1') pickChoice(0); else if (k === '2') pickChoice(1); else if (k === '3') pickChoice(2);
+    }
+  });
+  addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; pointer.active = false; });
+
+  function toLogical(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (G.mode !== 'playing') return;
+    cv.setPointerCapture(e.pointerId);
+    const p = toLogical(e);
+    pointer.active = true; pointer.x = p.x; pointer.y = p.y;
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!pointer.active) return;
+    const p = toLogical(e);
+    pointer.x = p.x; pointer.y = p.y;
+  });
+  const endPointer = () => { pointer.active = false; };
+  cv.addEventListener('pointerup', endPointer);
+  cv.addEventListener('pointercancel', endPointer);
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+
+  // hero picker
+  const pickCtx = [];
+  CHARS.forEach((ch, i) => {
+    const el = document.createElement('div');
+    el.className = 'pick' + (i === 0 ? ' active' : '');
+    el.innerHTML = `<canvas width="64" height="64"></canvas><div class="nm">${ch.name}</div><div class="ds">${ch.desc}</div>`;
+    el.addEventListener('click', () => {
+      selected = i;
+      Array.from($('picks').children).forEach((c, j) => c.classList.toggle('active', j === i));
+      blip(520, 0.06, 'square', 0.05);
+    });
+    $('picks').appendChild(el);
+    const pctx = el.querySelector('canvas').getContext('2d');
+    pctx.imageSmoothingEnabled = false;
+    pickCtx.push({ ch, ctx: pctx });
+  });
+
+  STAGES.forEach((st, i) => {
+    const b = document.createElement('button');
+    b.className = 'stage-btn' + (i === selectedStage ? ' active' : '');
+    b.textContent = st.name;
+    b.addEventListener('click', () => selectStage(i));
+    $('stages').appendChild(b);
+  });
+  $('stage-desc').textContent = STAGES[selectedStage].desc;
+  $('btn-shop').addEventListener('click', openShop);
+  $('btn-shop-back').addEventListener('click', closeShop);
+  $('btn-play').addEventListener('click', startRun);
+  $('btn-again').addEventListener('click', () => { if (G.resultShown) startRun(); });
+  $('btn-menu').addEventListener('click', () => {
+    if (!G.resultShown) return;
+    bankCoins();
+    G.mode = 'menu';
+    hideAllScreens();
+    $('menu').classList.remove('hidden');
+    syncHud();
+  });
+  $('btn-revive').addEventListener('click', onReviveClick);
+  $('btn-coins').addEventListener('click', onFreeCoinsClick);
+  $('btn-resume').addEventListener('click', resumeGame);
+  $('btn-quit').addEventListener('click', () => {
+    $('paused').classList.add('hidden');
+    showResult('RUN ENDED', false, 'Press Space to play again');
+  });
+  $('btn-pause').addEventListener('click', () => {
+    if (G.mode === 'playing') pauseGame(); else if (G.mode === 'paused') resumeGame();
+  });
+
+  // ---------- update ----------
+  function update(dt) {
+    G.t += dt;
+    for (let i = G.parts.length - 1; i >= 0; i--) {
+      const p = G.parts[i];
+      p.life -= dt;
+      if (p.life <= 0) { G.parts.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 150 * dt;
+    }
+    for (let i = G.floats.length - 1; i >= 0; i--) {
+      const f = G.floats[i];
+      f.life -= dt; f.y -= (f.big ? 10 : 28) * dt;
+      if (f.life <= 0) G.floats.splice(i, 1);
+    }
+    for (let i = G.arcs.length - 1; i >= 0; i--) {
+      G.arcs[i].life -= dt;
+      if (G.arcs[i].life <= 0) G.arcs.splice(i, 1);
+    }
+    if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 24);
+    if (G.hurtFlash > 0) G.hurtFlash = Math.max(0, G.hurtFlash - dt);
+    if (G.mode !== 'playing') return;
+
+    const p = G.player;
+    G.runTime += dt;
+    const stg = STAGES[selectedStage];
+    G.coinsRun = Math.floor((Math.floor(G.kills / 6) + Math.floor(G.runTime / 10)) * (1 + shop.greed * 0.15) * stg.coinMul);
+
+    // ----- player movement -----
+    let vx = 0, vy = 0;
+    if (keys['a'] || keys['arrowleft']) vx -= 1;
+    if (keys['d'] || keys['arrowright']) vx += 1;
+    if (keys['w'] || keys['arrowup']) vy -= 1;
+    if (keys['s'] || keys['arrowdown']) vy += 1;
+    if (!vx && !vy && pointer.active) {
+      const dx = pointer.x - p.x, dy = pointer.y - (p.y - 6);
+      const d = Math.hypot(dx, dy);
+      if (d > 8) { vx = dx / d; vy = dy / d; }
+    }
+    if (vx || vy) {
+      const len = Math.hypot(vx, vy);
+      const spd = p.baseSpeed * p.speedMult;
+      p.x += (vx / len) * spd * dt;
+      p.y += (vy / len) * spd * dt;
+      if (Math.abs(vx) >= Math.abs(vy)) p.dir = vx > 0 ? 1 : 3;
+      else p.dir = vy > 0 ? 0 : 2;
+      p.moving = true;
+      p.anim += dt;
+      if (p.anim >= 0.095) { p.anim -= 0.095; p.frame = (p.frame + 1) % 8; }
+    } else {
+      p.moving = false;
+      p.frame = 2;
+    }
+    p.x = clamp(p.x, B.x0, B.x1);
+    p.y = clamp(p.y, B.y0, B.y1);
+    if (p.invuln > 0) p.invuln -= dt;
+    if (p.flash > 0) p.flash -= dt;
+
+    // ----- pickups (pets) -----
+    if (G.runTime > 35 && G.petsGiven === 0) { spawnPetPickup('cat'); G.petsGiven = 1; floatText(W / 2, H / 2 - 60, 'A CAT WAITS IN THE FIELD!', '#ffd257', true); }
+    if (G.runTime > 75 && G.petsGiven === 1) { spawnPetPickup('dog'); G.petsGiven = 2; floatText(W / 2, H / 2 - 60, 'A SHIBA WAITS IN THE FIELD!', '#ffd257', true); }
+    for (let i = G.pickups.length - 1; i >= 0; i--) {
+      const k = G.pickups[i];
+      k.phase += dt * 4;
+      if (k.kind === 'heart') k.life -= dt;
+      const d = dist(k.x, k.y, p.x, p.y - 10);
+      if (d < 24) {
+        G.pickups.splice(i, 1);
+        if (k.kind === 'heart') {
+          p.hp = Math.min(p.maxHp, p.hp + 25);
+          floatText(p.x, p.y - 44, '+25 HP', '#7dffb0');
+        } else if (k.kind === 'chest') {
+          const cands = WEAPON_IDS.filter(w => p[w].lv > 0 && p[w].lv < 5);
+          if (cands.length) {
+            const w = cands[Math.floor(Math.random() * cands.length)];
+            p[w].lv++;
+            floatText(p.x, p.y - 44, UPGRADES[w].name + ' Lv' + p[w].lv + '!', '#ffd257', true);
+          } else {
+            p.hp = Math.min(p.maxHp, p.hp + 40);
+            p.xp += 15;
+            floatText(p.x, p.y - 44, 'TREASURE! +40 HP', '#ffd257', true);
+          }
+        } else {
+          const lv = 1 + Math.floor(G.runTime / 90);
+          p.pets.push({ kind: k.kind, x: p.x, y: p.y, ang: 0, cd: 0.2, step: 0, lv, bite: 0 });
+          floatText(p.x, p.y - 44, k.kind === 'dog' ? 'SHIBA JOINED!' : 'CAT JOINED!', '#ffd257', true);
+        }
+        sfx.pickup();
+        burst(k.x, k.y, '#ffd257', 10, 80);
+        continue;
+      }
+      if (k.life <= 0) G.pickups.splice(i, 1);
+    }
+
+    // ----- weapons & shots -----
+    updateWeapons(dt);
+    updateShots(dt);
+
+    // ----- boss spawns -----
+    if (G.bossIndex === 0 && G.runTime >= MINI_BOSS_TIME) {
+      G.bossIndex = 1;
+      spawnEnemy('queen', W / 2, B.y0 + 8);
+      sfx.boss();
+      G.shake = 8;
+      floatText(W / 2, H / 2 - 60, 'SLIME QUEEN APPEARS!', '#ff6b8b', true);
+    } else if (G.bossIndex === 1 && G.runTime >= BOSS_TIME_1) {
+      G.bossIndex = 2;
+      spawnEnemy('reaper', W / 2, B.y0 + 8);
+      sfx.boss();
+      G.shake = 8;
+      floatText(W / 2, H / 2 - 60, 'THE REAPER APPROACHES!', '#ff6b8b', true);
+    } else if (G.bossIndex === 2 && G.runTime >= BOSS_TIME_2) {
+      G.bossIndex = 3;
+      spawnEnemy('king', W / 2, B.y0 + 8);
+      sfx.boss();
+      G.shake = 10;
+      floatText(W / 2, H / 2 - 60, 'REAPER KING! FINAL BOSS!', '#ff6b8b', true);
+    }
+
+    // ----- regular spawns -----
+    const interval = Math.max(0.24, 0.8 - G.runTime * 0.0018);
+    G.spawnAcc += dt;
+    let guard = 0;
+    while (G.spawnAcc >= interval && guard++ < 6) {
+      G.spawnAcc -= interval;
+      spawnWave();
+    }
+
+    // ----- enemies -----
+    const px = p.x, py = p.y - 12;
+    for (let i = G.enemies.length - 1; i >= 0; i--) {
+      const e = G.enemies[i];
+      if (e.flash > 0) e.flash -= dt;
+      const dx = px - e.x, dy = py - e.y;
+      const d = Math.hypot(dx, dy) || 1;
+      let nx = dx / d, ny = dy / d;
+      if (e.kind === 'bat' || e.kind === 'ghost') {
+        const wv = Math.sin(G.t * 5 + e.wob) * 0.6;
+        const tx = nx - ny * wv, ty = ny + nx * wv;
+        e.x += tx * e.speed * dt; e.y += ty * e.speed * dt;
+      } else {
+        e.x += nx * e.speed * dt; e.y += ny * e.speed * dt;
+      }
+      // knockback decay
+      if (e.kbx || e.kby) {
+        e.x += e.kbx * dt * 8; e.y += e.kby * dt * 8;
+        e.kbx *= Math.pow(0.001, dt); e.kby *= Math.pow(0.001, dt);
+        if (Math.abs(e.kbx) < 1) e.kbx = 0;
+        if (Math.abs(e.kby) < 1) e.kby = 0;
+      }
+      e.phase += dt * (e.kind === 'bat' ? 14 : 7);
+      // boss behaviour: keep distance-ish and shoot
+      if (e.boss) {
+        e.shootCd -= dt;
+        if (e.shootCd <= 0) {
+          e.shootCd = e.kind === 'king' ? 1.7 : (e.kind === 'queen' ? 2.5 : 2.3);
+          const base = Math.atan2(py - e.y, px - e.x);
+          const n = e.kind === 'king' ? 5 : (e.kind === 'queen' ? 4 : 3);
+          for (let s = 0; s < n; s++) {
+            const a = base + (s - (n - 1) / 2) * 0.32;
+            G.eshots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 78, vy: Math.sin(a) * 78, life: 5, dmg: e.kind === 'king' ? 16 : 12, r: 5, phase: 0 });
+          }
+          blip(160, 0.1, 'sawtooth', 0.04, 90);
+        }
+      }
+      // contact damage
+      if (d < heroRad + e.r && p.invuln <= 0) {
+        hurtPlayer(e.dmg, e.x, e.y);
+        if (G.mode !== 'playing') return;
+        // push the enemy away after a hit
+        e.kbx = -nx * 30; e.kby = -ny * 30;
+      }
+    }
+
+    // ----- gems -----
+    const magnetR = 56 * p.magnetMult;
+    for (let i = G.gems.length - 1; i >= 0; i--) {
+      const g = G.gems[i];
+      g.phase += dt * 5;
+      const dx = p.x - g.x, dy = (p.y - 12) - g.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < 12) {
+        G.gems.splice(i, 1);
+        p.xp += g.val;
+        sfx.gem();
+        burst(g.x, g.y, '#9fe6ff', 3, 40);
+        while (p.xp >= p.xpNext) {
+          p.xp -= p.xpNext;
+          p.level++;
+          p.xpNext = Math.round(p.xpNext * 1.22 + 4);
+          levelUp();
+          if (G.mode !== 'playing') { syncHud(); return; }
+        }
+        syncHud();
+        continue;
+      }
+      if (d < magnetR || g.magnet) {
+        g.magnet = true;
+        const sp = 230;
+        g.x += (dx / d) * sp * dt;
+        g.y += (dy / d) * sp * dt;
+      } else if (d < 220) {
+        // gems slowly drift toward the hero so a kill always pays off
+        g.x += (dx / d) * 28 * dt;
+        g.y += (dy / d) * 28 * dt;
+      }
+    }
+    // safety: if all gems gone and enemies gone, nothing needed
+  }
+
+  function levelUp() {
+    sfx.levelup();
+    G.mode = 'levelup';
+    buildChoices();
+    $('levelup').classList.remove('hidden');
+    syncHud();
+  }
+
+  // ---------- drawing helpers ----------
+  function pixelDome(cx, by, w, h, color) {
+    ctx.fillStyle = color;
+    for (let i = 0; i < h; i++) {
+      const t = (h - 1 - i) / h;
+      const half = Math.max(1, Math.round((w / 2) * Math.sqrt(Math.max(0, 1 - t * t * 0.92))));
+      ctx.fillRect(cx - half, by - h + i, half * 2, 1);
+    }
+  }
+  function drawSlime(e) {
+    const cx = Math.round(e.x), by = Math.round(e.y + e.r);
+    const wob = Math.sin(e.phase);
+    const w = Math.round(16 + wob * 1.5), hh = Math.round(14 - wob * 1.5);
+    const pal = [
+      ['#a45cff', '#7a34d6', '#4c1a8f'],
+      ['#ff5c7a', '#d63658', '#8f1a33'],
+      ['#ffa63d', '#e07a12', '#8f4a06'],
+    ][e.hue];
+    const white = e.flash > 0;
+    ctx.fillStyle = 'rgba(10, 12, 20, 0.32)';
+    ctx.fillRect(cx - 7, by - 1, 14, 3);
+    pixelDome(cx, by, w + 2, hh + 1, white ? '#ffffff' : pal[2]);
+    pixelDome(cx, by - 1, w, hh - 1, white ? '#ffffff' : pal[0]);
+    ctx.fillStyle = white ? '#ffffff' : pal[1];
+    ctx.fillRect(cx - 4, by - hh, 4, 1);
+    const ey = by - Math.round(hh * 0.55) - 1;
+    ctx.fillStyle = white ? '#e8e8ff' : '#ffffff';
+    ctx.fillRect(cx - 4, ey, 3, 3); ctx.fillRect(cx + 2, ey, 3, 3);
+    ctx.fillStyle = '#1a1024';
+    const look = Math.sin(G.t * 1.5 + e.phase) > 0 ? 1 : 0;
+    ctx.fillRect(cx - 4 + look, ey + 1, 2, 2); ctx.fillRect(cx + 2 + look, ey + 1, 2, 2);
+    ctx.fillStyle = white ? '#ffffff' : pal[2];
+    ctx.fillRect(cx - 1, ey + 5, 2, 1);
+  }
+  function drawBat(e) {
+    const cx = Math.round(e.x), cy = Math.round(e.y - 2);
+    const flap = Math.sin(e.phase) > 0 ? 0 : 3;
+    const body = e.flash > 0 ? '#ffffff' : '#3a2a5c';
+    const wing = e.flash > 0 ? '#ffffff' : '#6d3fb0';
+    // wings
+    ctx.fillStyle = wing;
+    ctx.fillRect(cx - 13, cy - 3 + flap, 8, 4 - flap);
+    ctx.fillRect(cx + 5, cy - 3 + flap, 8, 4 - flap);
+    ctx.fillRect(cx - 11, cy - 6 + flap, 4, 4);
+    ctx.fillRect(cx + 7, cy - 6 + flap, 4, 4);
+    // body + ears
+    ctx.fillStyle = body;
+    ctx.fillRect(cx - 4, cy - 4, 8, 9);
+    ctx.fillRect(cx - 4, cy - 7, 3, 3);
+    ctx.fillRect(cx + 1, cy - 7, 3, 3);
+    ctx.fillRect(cx - 2, cy + 5, 2, 2);
+    ctx.fillRect(cx + 1, cy + 5, 2, 2);
+    // eyes
+    ctx.fillStyle = e.flash > 0 ? '#ff6b8b' : '#ff4d6d';
+    ctx.fillRect(cx - 3, cy - 2, 2, 2);
+    ctx.fillRect(cx + 1, cy - 2, 2, 2);
+    ctx.fillStyle = 'rgba(10, 12, 20, 0.28)';
+    ctx.fillRect(cx - 5, Math.round(e.y + e.r) - 1, 10, 2);
+  }
+  function drawBrute(e) {
+    const cx = Math.round(e.x), by = Math.round(e.y + e.r);
+    const white = e.flash > 0;
+    const wob = Math.round(Math.sin(e.phase) * 1);
+    ctx.fillStyle = 'rgba(10, 12, 20, 0.34)';
+    ctx.fillRect(cx - 10, by - 2, 20, 4);
+    // body armour
+    ctx.fillStyle = white ? '#ffffff' : '#4b4459';
+    ctx.fillRect(cx - 11, by - 22 + wob, 22, 18);
+    ctx.fillStyle = white ? '#ffffff' : '#6a627d';
+    ctx.fillRect(cx - 9, by - 21 + wob, 18, 5);
+    ctx.fillStyle = white ? '#ffffff' : '#332d40';
+    ctx.fillRect(cx - 11, by - 8 + wob, 22, 3);
+    ctx.fillRect(cx - 11, by - 22 + wob, 3, 18);
+    ctx.fillRect(cx + 8, by - 22 + wob, 3, 18);
+    // shoulder spikes
+    ctx.fillStyle = white ? '#ffffff' : '#8a80a6';
+    ctx.fillRect(cx - 14, by - 22 + wob, 4, 5);
+    ctx.fillRect(cx + 10, by - 22 + wob, 4, 5);
+    // head/helmet
+    ctx.fillStyle = white ? '#ffffff' : '#2b2538';
+    ctx.fillRect(cx - 6, by - 31 + wob, 12, 10);
+    ctx.fillStyle = white ? '#ffffff' : '#5a5270';
+    ctx.fillRect(cx - 5, by - 30 + wob, 10, 3);
+    // glowing eyes
+    ctx.fillStyle = '#ffb52e';
+    ctx.fillRect(cx - 4, by - 25 + wob, 2, 2);
+    ctx.fillRect(cx + 2, by - 25 + wob, 2, 2);
+    // legs
+    ctx.fillStyle = white ? '#ffffff' : '#241f30';
+    const step = Math.sin(e.phase) > 0 ? 2 : 0;
+    ctx.fillRect(cx - 8, by - 5, 5, 5 - step);
+    ctx.fillRect(cx + 3, by - 5, 5, 5 - (2 - step));
+    // weapon club
+    ctx.fillStyle = white ? '#ffffff' : '#6b5540';
+    ctx.fillRect(cx + 12, by - 30 + wob, 3, 20);
+    ctx.fillRect(cx + 10, by - 34 + wob, 7, 7);
+  }
+  function drawSkel(e) {
+    const cx = Math.round(e.x), by = Math.round(e.y + e.r);
+    const white = e.flash > 0;
+    const step = Math.sin(e.phase) > 0 ? 0 : 2;
+    ctx.fillStyle = 'rgba(10, 12, 20, 0.32)';
+    ctx.fillRect(cx - 7, by - 1, 14, 3);
+    // legs
+    ctx.fillStyle = white ? '#ffffff' : '#d9d4c4';
+    ctx.fillRect(cx - 4, by - 6, 3, 6 - step);
+    ctx.fillRect(cx + 1, by - 6, 3, 6 - (2 - step));
+    // ribcage
+    ctx.fillStyle = white ? '#ffffff' : '#b8b2a0';
+    ctx.fillRect(cx - 4, by - 15, 8, 9);
+    ctx.fillStyle = white ? '#ffffff' : '#5e5848';
+    ctx.fillRect(cx - 4, by - 13, 8, 1);
+    ctx.fillRect(cx - 4, by - 10, 8, 1);
+    ctx.fillRect(cx - 1, by - 15, 2, 9);
+    // skull
+    ctx.fillStyle = white ? '#ffffff' : '#efe9d8';
+    ctx.fillRect(cx - 5, by - 24, 10, 9);
+    // eyes
+    ctx.fillStyle = e.elite ? '#ffb52e' : '#2a2438';
+    ctx.fillRect(cx - 4, by - 21, 3, 3);
+    ctx.fillRect(cx + 1, by - 21, 3, 3);
+    // rusty sword
+    ctx.fillStyle = white ? '#ffffff' : '#9aa4b2';
+    ctx.fillRect(cx + 7, by - 20, 2, 14);
+    ctx.fillStyle = white ? '#ffffff' : '#6b5540';
+    ctx.fillRect(cx + 6, by - 15, 4, 2);
+  }
+  function drawGhost(e) {
+    const cx = Math.round(e.x), cy = Math.round(e.y + Math.sin(e.phase * 0.5) * 2);
+    const white = e.flash > 0;
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = white ? '#ffffff' : '#bfe6ff';
+    pixelDome(cx, cy + 2, 16, 15, white ? '#ffffff' : '#bfe6ff');
+    ctx.fillStyle = white ? '#ffffff' : '#8fc4f0';
+    ctx.fillRect(cx - 8, cy - 6, 16, 7);
+    // wavy hem
+    ctx.fillStyle = white ? '#ffffff' : '#bfe6ff';
+    for (let i = -8; i < 8; i += 4) ctx.fillRect(cx + i, cy + 2, 2, 3 + ((i / 4) % 2 === 0 ? 2 : 0));
+    // hollow eyes
+    ctx.fillStyle = white ? '#9fd6ff' : '#1a2740';
+    ctx.fillRect(cx - 4, cy - 5, 3, 4);
+    ctx.fillRect(cx + 1, cy - 5, 3, 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.fillRect(cx - 6, cy - 8, 2, 2);
+    ctx.globalAlpha = 1;
+  }
+  function drawReaper(e) {
+    const cx = Math.round(e.x), by = Math.round(e.y + e.r);
+    const king = e.kind === 'king', queen = e.kind === 'queen';
+    const white = e.flash > 0;
+    const bob = Math.round(Math.sin(e.phase * 0.5) * 1.5);
+    const cloak = white ? '#ffffff' : (king ? '#7a1f3d' : (queen ? '#24634a' : '#3c2266'));
+    const cloak2 = white ? '#ffffff' : (king ? '#a82c55' : (queen ? '#3f9c6d' : '#5a2f9c'));
+    const trim = king ? '#ffd257' : (queen ? '#7dffb0' : '#b78cff');
+    ctx.fillStyle = 'rgba(6, 4, 12, 0.4)';
+    ctx.fillRect(cx - 16, by - 2, 32, 5);
+    // cloak body (tall)
+    ctx.fillStyle = cloak;
+    ctx.fillRect(cx - 13, by - 38 + bob, 26, 34);
+    ctx.fillRect(cx - 16, by - 12 + bob, 32, 10);
+    ctx.fillStyle = cloak2;
+    ctx.fillRect(cx - 10, by - 36 + bob, 8, 26);
+    ctx.fillRect(cx - 13, by - 8 + bob, 26, 3);
+    // tattered hem
+    ctx.fillStyle = cloak;
+    for (let i = -14; i <= 12; i += 6) ctx.fillRect(cx + i, by - 3 + bob, 4, 3);
+    // hood
+    ctx.fillStyle = cloak2;
+    ctx.fillRect(cx - 10, by - 50 + bob, 20, 16);
+    ctx.fillStyle = white ? '#ffffff' : '#0b0714';
+    ctx.fillRect(cx - 7, by - 46 + bob, 14, 10);
+    // eyes
+    ctx.fillStyle = white ? '#ffffff' : (king ? '#ffd257' : '#ff4d6d');
+    if (!white) {
+      ctx.fillRect(cx - 5, by - 42 + bob, 3, 3);
+      ctx.fillRect(cx + 2, by - 42 + bob, 3, 3);
+      ctx.fillRect(cx - 5, by - 45 + bob, 3, 1);
+      ctx.fillRect(cx + 2, by - 45 + bob, 3, 1);
+    }
+    // crown for the king
+    if (king) {
+      ctx.fillStyle = trim;
+      ctx.fillRect(cx - 11, by - 56 + bob, 22, 4);
+      ctx.fillRect(cx - 11, by - 62 + bob, 4, 7);
+      ctx.fillRect(cx - 2, by - 63 + bob, 4, 7);
+      ctx.fillRect(cx + 7, by - 62 + bob, 4, 7);
+    }
+    // scythe
+    ctx.fillStyle = white ? '#ffffff' : '#6b5a7d';
+    ctx.fillRect(cx + 15, by - 54 + bob, 3, 50);
+    ctx.fillStyle = trim;
+    ctx.fillRect(cx + 9, by - 55 + bob, 14, 4);
+    ctx.fillRect(cx + 5, by - 51 + bob, 10, 3);
+    ctx.fillRect(cx + 1, by - 47 + bob, 6, 2);
+  }
+  function drawEnemy(e) {
+    if (e.kind === 'slime') drawSlime(e);
+    else if (e.kind === 'bat') drawBat(e);
+    else if (e.kind === 'skel') drawSkel(e);
+    else if (e.kind === 'ghost') drawGhost(e);
+    else if (e.kind === 'brute') drawBrute(e);
+    else drawReaper(e);
+
+    // elite crown
+    if (e.elite) {
+      const cx = Math.round(e.x), ty = Math.round(e.y - e.r - 16);
+      ctx.fillStyle = '#ffd257';
+      ctx.fillRect(cx - 5, ty, 10, 3);
+      ctx.fillRect(cx - 5, ty - 4, 2, 4);
+      ctx.fillRect(cx - 1, ty - 5, 2, 5);
+      ctx.fillRect(cx + 3, ty - 4, 2, 4);
+    }
+    // hp pip for damaged non-boss enemies
+    if (!e.boss && e.hp < e.maxHp) {
+      const w = e.r * 2;
+      ctx.fillStyle = 'rgba(8, 8, 14, 0.7)';
+      ctx.fillRect(Math.round(e.x - w / 2), Math.round(e.y - e.r - 8), w, 3);
+      ctx.fillStyle = '#7dffb0';
+      ctx.fillRect(Math.round(e.x - w / 2), Math.round(e.y - e.r - 8), Math.max(1, Math.round(w * e.hp / e.maxHp)), 3);
+    }
+  }
+  function drawGem(g) {
+    const bob = Math.sin(g.phase) * 1.5;
+    const cx = Math.round(g.x), cy = Math.round(g.y + bob);
+    const size = g.val >= 8 ? 1 : 0;
+    let c1, c2, c3;
+    if (g.val >= 8) { c1 = '#ffe98a'; c2 = '#ffb52e'; c3 = '#c97a12'; }
+    else if (g.val >= 4) { c1 = '#e3b8ff'; c2 = '#b78cff'; c3 = '#7a4fd0'; }
+    else if (g.val >= 2) { c1 = '#a8d4ff'; c2 = '#5aa9ff'; c3 = '#2e6fd0'; }
+    else { c1 = '#b8ffd4'; c2 = '#4fe08a'; c3 = '#1f9a55'; }
+    const rows = size
+      ? [[-1, 2], [-2, 5], [-3, 7], [-3, 7], [-3, 7], [-3, 7], [-2, 5], [-1, 2]]
+      : [[-1, 2], [-1, 3], [-2, 4], [-1, 3], [-1, 2]];
+    ctx.fillStyle = 'rgba(8, 12, 8, 0.28)';
+    ctx.fillRect(cx - 3, Math.round(g.y) + (size ? 8 : 5), 6, 2);
+    for (let i = 0; i < rows.length; i++) {
+      const [off, w] = rows[i];
+      ctx.fillStyle = i < 2 ? c1 : (i < rows.length - 2 ? c2 : c3);
+      ctx.fillRect(cx + off, cy - (size ? 7 : 4) + i, w, 1);
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - 1, cy - (size ? 6 : 3), 1, 2);
+  }
+  function drawHeartPickup(k) {
+    const cx = Math.round(k.x), cy = Math.round(k.y + Math.sin(k.phase) * 2);
+    if (k.life < 4 && Math.floor(k.life * 8) % 2 === 0) return;
+    ctx.fillStyle = '#ffd0dc'; ctx.fillRect(cx - 4, cy - 3, 3, 3); ctx.fillRect(cx + 1, cy - 3, 3, 3);
+    ctx.fillStyle = '#ff5c7a'; ctx.fillRect(cx - 4, cy - 2, 8, 3); ctx.fillRect(cx - 3, cy + 1, 6, 2); ctx.fillRect(cx - 2, cy + 3, 4, 1);
+    ctx.fillRect(cx - 1, cy + 4, 2, 1);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - 3, cy - 2, 1, 1);
+  }
+  function drawChest(k) {
+    const cx = Math.round(k.x), cy = Math.round(k.y + Math.sin(k.phase) * 2);
+    if (k.life < 5 && Math.floor(k.life * 8) % 2 === 0) return;
+    ctx.fillStyle = 'rgba(255, 210, 87, 0.16)';
+    ctx.fillRect(cx - 14, cy - 14, 28, 28);
+    ctx.fillStyle = '#7a4a1c';
+    ctx.fillRect(cx - 9, cy - 7, 18, 13);
+    ctx.fillStyle = '#b8732a';
+    ctx.fillRect(cx - 9, cy - 7, 18, 3);
+    ctx.fillStyle = '#ffd257';
+    ctx.fillRect(cx - 9, cy - 1, 18, 2);
+    ctx.fillRect(cx - 2, cy - 2, 4, 5);
+    ctx.fillStyle = '#fff3b0';
+    ctx.fillRect(cx - 1, cy - 1, 2, 2);
+    // twinkle
+    ctx.fillStyle = '#ffffff';
+    const tw = Math.floor(k.phase) % 3;
+    ctx.fillRect(cx + 8 + tw, cy - 12, 2, 2);
+  }
+  function drawPetPickup(k) {
+    const cx = Math.round(k.x), cy = Math.round(k.y + Math.sin(k.phase) * 3);
+    // glow ring
+    ctx.fillStyle = 'rgba(255, 210, 87, 0.16)';
+    ctx.fillRect(cx - 22, cy - 4, 44, 34);
+    ctx.fillStyle = 'rgba(255, 210, 87, 0.1)';
+    ctx.fillRect(cx - 26, cy, 52, 26);
+    const im = images[k.kind === 'dog' ? 'shiba_inu_1x.png' : 'calico_cat_1x.png'];
+    if (im && im.complete && im.naturalWidth) ctx.drawImage(im, cx - 32, cy - 30, 64, 64);
+    // little arrow so the player notices it
+    ctx.fillStyle = '#ffd257';
+    const a = Math.floor(k.phase) % 2 === 0 ? 0 : -2;
+    ctx.fillRect(cx - 2, cy - 34 + a, 4, 5);
+    ctx.fillRect(cx - 4, cy - 31 + a, 8, 3);
+  }
+
+  function drawScene() {
+    const ch = CHARS[selected];
+    const p = G.player || newPlayer();
+    ctx.save();
+    if (G.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * G.shake), Math.round((Math.random() - 0.5) * G.shake));
+    ctx.drawImage(bgCanvas[STAGES[selectedStage].id] || bgCanvas.grave, 0, 0);
+
+    // pet pickups + hearts on ground
+    for (const k of G.pickups) {
+      if (k.kind === 'heart') drawHeartPickup(k);
+      else if (k.kind === 'chest') drawChest(k);
+      else drawPetPickup(k);
+    }
+    // gems
+    for (const g of G.gems) drawGem(g);
+
+    // shadows + y-sorted actors
+    const actors = [];
+    for (const e of G.enemies) actors.push({ y: e.y, kind: 'enemy', e });
+    for (const pet of p.pets) actors.push({ y: pet.y, kind: 'pet', pet });
+    if (G.mode !== 'menu') actors.push({ y: p.y, kind: 'hero' });
+    actors.sort((a, b) => a.y - b.y);
+
+    // nova ring below actors
+    if (G.mode !== 'menu' && p.nova.ring) {
+      const ring = p.nova.ring;
+      ctx.globalAlpha = Math.max(0, 1 - ring.r / ring.maxR) * 0.9;
+      ctx.strokeStyle = '#c9b6ff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - 12, ring.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y - 12, ring.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // flame aura below actors
+    if (G.mode !== 'menu' && p.aura.lv > 0) {
+      const ar = p.aura.radius;
+      ctx.globalAlpha = 0.14 + (p.aura.flash > 0 ? 0.18 : 0) + Math.sin(G.t * 6) * 0.03;
+      ctx.fillStyle = p.aura.lv >= 6 ? '#ff7a2e' : '#ffb52e';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y - 10, ar, ar * 0.82, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = p.aura.lv >= 6 ? '#ffd257' : '#ff9a3d';
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, p.y - 10, ar, ar * 0.82, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    for (const a of actors) {
+      if (a.kind === 'enemy') drawEnemy(a.e);
+      else if (a.kind === 'pet') {
+        const pet = a.pet;
+        ctx.fillStyle = 'rgba(10, 12, 20, 0.3)';
+        ctx.fillRect(Math.round(pet.x) - 10, Math.round(pet.y) + 8, 20, 3);
+        const im = images[pet.kind === 'dog' ? 'shiba_inu_1x.png' : 'calico_cat_1x.png'];
+        if (im && im.complete && im.naturalWidth) ctx.drawImage(im, Math.round(pet.x) - 32, Math.round(pet.y) - 36, 64, 64);
+        if (pet.bite > 0) {
+          ctx.fillStyle = 'rgba(255, 233, 138, 0.8)';
+          ctx.fillRect(Math.round(pet.x) - 14, Math.round(pet.y) - 10, 4, 4);
+          ctx.fillRect(Math.round(pet.x) + 10, Math.round(pet.y) - 10, 4, 4);
+        }
+      } else {
+        const im = images[ch.id];
+        const blink = p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0;
+        if (im && im.complete && im.naturalWidth && !blink) {
+          ctx.fillStyle = 'rgba(10, 12, 20, 0.34)';
+          ctx.fillRect(Math.round(p.x) - 10, Math.round(p.y) - 1, 20, 4);
+          const sc = ch.scale, cell = ch.cell;
+          ctx.drawImage(im, p.frame * cell, p.dir * cell, cell, cell,
+            Math.round(p.x - (cell * sc) / 2), Math.round(p.y - ch.footY * sc), cell * sc, cell * sc);
+        }
+        // orbit blades
+        if (p.orbit.lv > 0) {
+          const evoO = p.orbit.lv >= 6, lvO = Math.min(5, p.orbit.lv);
+          const n = evoO ? 6 : (lvO >= 4 ? 4 : (lvO >= 2 ? 3 : 2));
+          const radius = evoO ? 58 : (lvO >= 4 ? 50 : 42);
+          for (let i = 0; i < n; i++) {
+            const a = p.orbit.ang + (i / n) * Math.PI * 2;
+            const ox = Math.round(p.x + Math.cos(a) * radius), oy = Math.round(p.y - 12 + Math.sin(a) * radius * 0.8);
+            ctx.fillStyle = 'rgba(111, 211, 255, 0.25)';
+            ctx.fillRect(ox - 5, oy - 5, 10, 10);
+            ctx.fillStyle = '#9fe6ff';
+            ctx.fillRect(ox - 3, oy - 3, 6, 6);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(ox - 1, oy - 1, 2, 2);
+          }
+        }
+      }
+    }
+
+    // player shots
+    for (const s of G.shots) {
+      const cx = Math.round(s.x), cy = Math.round(s.y);
+      const ang = Math.atan2(s.vy, s.vx);
+      ctx.fillStyle = 'rgba(255, 210, 87, 0.35)';
+      ctx.fillRect(Math.round(cx - Math.cos(ang) * 7) - 2, Math.round(cy - Math.sin(ang) * 7) - 2, 4, 4);
+      ctx.fillStyle = '#ffe98a';
+      ctx.fillRect(cx - 3, cy - 3, 6, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 1, cy - 1, 2, 2);
+    }
+    // spin axes (boomerang)
+    for (const a of p.boom.list) {
+      ctx.save();
+      ctx.translate(Math.round(a.x), Math.round(a.y));
+      ctx.rotate(a.spin);
+      ctx.fillStyle = 'rgba(255, 210, 87, 0.22)';
+      ctx.fillRect(-9, -9, 18, 18);
+      ctx.fillStyle = p.boom.lv >= 6 ? '#ffd257' : '#9fe6ff';
+      ctx.fillRect(-9, -2, 18, 4);
+      ctx.fillRect(-2, -9, 4, 18);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-2, -2, 4, 4);
+      ctx.restore();
+    }
+    // chain lightning arcs
+    for (const a of G.arcs) {
+      ctx.globalAlpha = Math.max(0, a.life / a.max);
+      ctx.strokeStyle = '#7fd8ff';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(a.x1, a.y1);
+      for (let s = 1; s < 5; s++) ctx.lineTo(a.x1 + (a.x2 - a.x1) * s / 5 + rand(-6, 6), a.y1 + (a.y2 - a.y1) * s / 5 + rand(-6, 6));
+      ctx.lineTo(a.x2, a.y2);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    // enemy shots
+    for (const s of G.eshots) {
+      const cx = Math.round(s.x), cy = Math.round(s.y);
+      ctx.fillStyle = 'rgba(255, 77, 109, 0.3)';
+      ctx.fillRect(cx - 6, cy - 6, 12, 12);
+      ctx.fillStyle = '#ff4d6d';
+      ctx.fillRect(cx - 4, cy - 4, 8, 8);
+      ctx.fillStyle = '#ffd0dc';
+      ctx.fillRect(cx - 2, cy - 2, 4, 4);
+    }
+
+    // particles
+    for (const pt of G.parts) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / pt.max * 1.4));
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // floating texts
+    ctx.textAlign = 'center';
+    for (const f of G.floats) {
+      const a = Math.max(0, Math.min(1, f.life / f.max * 1.6));
+      ctx.globalAlpha = a;
+      ctx.font = (f.big ? 'bold 16px ' : 'bold 10px ') + 'ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillStyle = '#0b0714';
+      ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y) + 1);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, Math.round(f.x), Math.round(f.y));
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+
+    // boss hp bar
+    const boss = G.enemies.find(e => e.boss);
+    if (boss) {
+      const bw = 200, bx = Math.round((W - bw) / 2), by = 10;
+      ctx.fillStyle = 'rgba(8, 6, 14, 0.78)';
+      ctx.fillRect(bx - 2, by - 2, bw + 4, 12);
+      ctx.fillStyle = '#3a1428';
+      ctx.fillRect(bx, by, bw, 8);
+      ctx.fillStyle = boss.kind === 'king' ? '#ffd257' : (boss.kind === 'queen' ? '#7dffb0' : '#ff4d6d');
+      ctx.fillRect(bx, by, Math.max(0, Math.round(bw * boss.hp / boss.maxHp)), 8);
+      ctx.font = 'bold 8px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText({ king: 'REAPER KING', queen: 'SLIME QUEEN', reaper: 'REAPER' }[boss.kind] || 'BOSS', W / 2, by + 20);
+      ctx.textAlign = 'left';
+    }
+
+    // touch pointer marker
+    if (G.mode === 'playing' && pointer.active) {
+      const x = Math.round(pointer.x), y = Math.round(pointer.y);
+      ctx.strokeStyle = 'rgba(255, 210, 87, 0.7)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x - 6.5, y - 6.5, 12, 12);
+      ctx.fillStyle = 'rgba(255, 210, 87, 0.85)';
+      ctx.fillRect(x - 1, y - 1, 2, 2);
+    }
+    ctx.restore();
+
+    // hurt flash border
+    if (G.hurtFlash > 0 || (G.mode === 'playing' && p.hp / p.maxHp < 0.3)) {
+      const a = G.hurtFlash > 0 ? G.hurtFlash * 1.6 : 0.18 + Math.sin(G.t * 8) * 0.08;
+      ctx.globalAlpha = Math.min(0.55, Math.max(0, a));
+      ctx.strokeStyle = '#ff4d6d';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, W - 10, H - 10);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawMenuPreviews(t) {
+    if (G.mode !== 'menu') return;
+    const f = Math.floor(t * 8) % 8;
+    for (const item of pickCtx) {
+      const c = item.ch, p = item.ctx, im = images[c.id];
+      p.clearRect(0, 0, 64, 64);
+      if (!im || !im.naturalWidth) continue;
+      const sc = c.cell === 32 ? 2 : 1;
+      const dw = c.cell * sc, dh = c.cell * sc;
+      p.drawImage(im, f * c.cell, 0, c.cell, c.cell, Math.round(32 - dw / 2), Math.round(32 - (c.footY - c.cell / 2) * sc), dw, dh);
+    }
+  }
+
+  // ---------- main loop ----------
+  let last = performance.now();
+  let hudTick = 0;
+  function loop(now) {
+    let dt = (now - last) / 1000;
+    last = now;
+    if (dt > 0.05) dt = 0.05;
+    update(dt);
+    drawScene();
+    drawMenuPreviews(now / 1000);
+    // live HUD values while playing (throttled)
+    hudTick += dt;
+    if (hudTick > 0.12) {
+      hudTick = 0;
+      $('hpbar').style.width = Math.max(0, Math.min(100, (G.player ? G.player.hp / G.player.maxHp * 100 : 100))) + '%';
+      $('hptext').textContent = G.player ? Math.ceil(Math.max(0, G.player.hp)) + ' / ' + G.player.maxHp : '100 / 100';
+      $('xpbar').style.width = (G.player ? Math.min(100, G.player.xp / G.player.xpNext * 100) : 0) + '%';
+      $('lvlbadge').textContent = 'LV ' + (G.player ? G.player.level : 1);
+      $('timer').textContent = fmtTime(G.runTime) + ' / 5:00';
+      $('kills').textContent = G.kills;
+      $('coins').textContent = coins + G.coinsRun;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  syncHud();
+  requestAnimationFrame(loop);
+
+  // test hook (read-only snapshot) for automated checks
+  window.__PHS = () => ({
+    mode: G.mode, t: G.runTime, kills: G.kills, coins, bestTime,
+    stage: STAGES[selectedStage].id, hero: CHARS[selected].id, shop: Object.assign({}, shop),
+    hp: G.player ? G.player.hp : null, maxHp: G.player ? G.player.maxHp : null,
+    level: G.player ? G.player.level : null, xp: G.player ? G.player.xp : null,
+    enemies: G.enemies.length, gems: G.gems.length, shots: G.shots.length,
+    elites: G.enemies.filter(e => e.elite).length, pickups: G.pickups.map(k => k.kind),
+    pets: G.player ? G.player.pets.length : 0,
+    weapons: G.player ? { bolt: G.player.bolt.lv, orbit: G.player.orbit.lv, nova: G.player.nova.lv, aura: G.player.aura.lv, boom: G.player.boom.lv, chain: G.player.chain.lv } : null,
+    revivesUsed: G.revivesUsed, reviveUsed: G.revivesUsed > 0, resultShown: G.resultShown, choices: G.choices.map(c => c.id),
+    choiceKinds: G.choices.map(c => c.kind), bossIndex: G.bossIndex,
+  });
+  window.__PHS_DEBUG = G;
+})();
+</script>
+</body>
+</html>
