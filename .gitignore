@@ -1,0 +1,19 @@
+# Android build output
+mobile/.gradle/
+mobile/build/
+mobile/app/build/
+
+# Signing secrets - never commit
+mobile/keystore/
+*.keystore
+*.jks
+
+# Built bundles
+*.aab
+*.apk
+
+# Local test screenshots
+survivors/shot_*.png
+
+# Local reference clones
+repo/
